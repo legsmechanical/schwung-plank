@@ -102,17 +102,19 @@ int main(int argc, char **argv) {
         char what[96]; snprintf(what, sizeof what, "%s: more Gain, more distortion (harmonics %.0f -> %.0f dB)", voices[v], lo10, hi90);
         check(hi90 > lo10 + 3, what);
     }
+    /* The tone controls, measured on the amp alone (DI): a cabinet's scoop and
+     * cone comb would weigh the bands by where it puts them. */
     for (int v = 0; v < 6; v++) {
-        base(voices[v]); api->set_param(inst, "bass", "0"); auto a = run(chord(2.0));
-        base(voices[v]); api->set_param(inst, "bass", "100"); auto b = run(chord(2.0));
+        base(voices[v]); api->set_param(inst, "cab", "DI"); api->set_param(inst, "bass", "0"); auto a = run(chord(2.0));
+        base(voices[v]); api->set_param(inst, "cab", "DI"); api->set_param(inst, "bass", "100"); auto b = run(chord(2.0));
         char w[80]; snprintf(w, sizeof w, "%s: Bass moves the lows (%.1f dB)", voices[v], band_db(b, 60, 200) - band_db(a, 60, 200));
         check(band_db(b, 60, 200) - band_db(a, 60, 200) > 4, w);
-        base(voices[v]); api->set_param(inst, "treble", "0"); a = run(chord(2.0));
-        base(voices[v]); api->set_param(inst, "treble", "100"); b = run(chord(2.0));
+        base(voices[v]); api->set_param(inst, "cab", "DI"); api->set_param(inst, "treble", "0"); a = run(chord(2.0));
+        base(voices[v]); api->set_param(inst, "cab", "DI"); api->set_param(inst, "treble", "100"); b = run(chord(2.0));
         snprintf(w, sizeof w, "%s: Treble moves the top (%.1f dB)", voices[v], band_db(b, 1500, 5000) - band_db(a, 1500, 5000));
         check(band_db(b, 1500, 5000) - band_db(a, 1500, 5000) > 3, w);
-        base(voices[v]); api->set_param(inst, "mid", "0"); a = run(chord(2.0));
-        base(voices[v]); api->set_param(inst, "mid", "100"); b = run(chord(2.0));
+        base(voices[v]); api->set_param(inst, "cab", "DI"); api->set_param(inst, "mid", "0"); a = run(chord(2.0));
+        base(voices[v]); api->set_param(inst, "cab", "DI"); api->set_param(inst, "mid", "100"); b = run(chord(2.0));
         /* SansAmp's Mid knob is the pedal's Presence: a high-mid control */
         double mlo = v == 3 ? 1200 : 300, mhi = v == 3 ? 4000 : 1200;
         snprintf(w, sizeof w, "%s: Mid moves the %s (%.1f dB)", voices[v], v == 3 ? "presence" : "middle", band_db(b, mlo, mhi) - band_db(a, mlo, mhi));
@@ -128,7 +130,8 @@ int main(int argc, char **argv) {
         check(l[1] > fmin(l[0], l[2]) - 2.0 && fabs(l[2] - l[0]) < 6.0 && fabs(t[2] - t[0]) < 0.5 && fabs(t[1] - t[0]) < 0.5, w);
     }
     /* The cabinets are bass cabinets: each keeps the bottom octave (a
-     * guitar cabinet's IR lost 18-23 dB at 40-60 Hz), and a 15" gives up the
+     * guitar cabinet's IR lost 18-23 dB at 40-60 Hz against 300 Hz; the real
+     * sealed 8x10 the 8x10 is fitted to loses ~10), and a 15" gives up the
      * top long before a 10" does. Measured on sines through Clean. */
     {
         auto sine_db = [&](const char *cab, double hz) {
@@ -141,7 +144,7 @@ int main(int argc, char **argv) {
             double d50 = sine_db(cabs[c], 50) - sine_db("DI", 50), d300 = sine_db(cabs[c], 300) - sine_db("DI", 300);
             top[c] = sine_db(cabs[c], 4000) - sine_db("DI", 4000);
             char w[128]; snprintf(w, sizeof w, "%s keeps the bottom octave (50 Hz %+.1f dB against 300 Hz %+.1f dB)", cabs[c], d50, d300);
-            check(d50 > d300 - 9.0, w);
+            check(d50 > d300 - 13.0, w);
         }
         char w[128]; snprintf(w, sizeof w, "a 15\" gives up the top long before a 10\" (4 kHz: 1x15 %.1f, 4x10 %.1f, 8x10 %.1f dB)", top[2], top[1], top[0]);
         check(top[2] < top[1] - 10 && top[2] < top[0] - 6, w);
@@ -172,7 +175,7 @@ int main(int argc, char **argv) {
     { fresh(); api->set_param(inst, "cab", "DI"); auto none = run(chord(2.0));
       fresh(); api->set_param(inst, "cab", "8x10"); auto c4 = run(chord(2.0));
       fresh(); api->set_param(inst, "cab", "1x15"); auto c15 = run(chord(2.0));
-      check(band_db(none, 5000, 15000) - band_db(c4, 5000, 15000) > 6, "a cabinet rolls off the fizz the DI keeps");
+      check(band_db(none, 7500, 15000) - band_db(c4, 7500, 15000) > 6, "a cabinet rolls off the fizz the DI keeps");
       check(fabs(band_db(c15, 2000, 6000) - band_db(c4, 2000, 6000)) > 1, "the cabinets differ"); }
     { fresh(); auto a = run(chord(2.0)); fresh(); api->set_param(inst, "level", "-12"); auto b = run(chord(2.0));
       check(fabs((rms_db(a) - rms_db(b)) - 12.0) < 0.5, "Level -12 dB is 12 dB down"); }

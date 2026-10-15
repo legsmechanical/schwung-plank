@@ -64,8 +64,10 @@
 static const char *kVoiceOpts[] = {"Clean", "Vintage", "SVT", "SansAmp", "Glass", "Sub"};
 #define N_VOICES 6
 /* DI is no cabinet: the amp straight into the desk. */
-/* The cabinets are models built from bass speakers' published data
- * (bass_cabs.h): Guitarix's are guitar cabinets, gone below 80 Hz. */
+/* The cabinets are models (bass_cabs.h): biquads for the shape, fitted to
+ * reference captures of a real 8x10, then a short FIR for the grain — cone
+ * break-up and the box's reflections (bass_cab_tex.h). Guitarix's are guitar
+ * cabinets, gone below 80 Hz. */
 static const char *kCabOpts[] = {"DI", "8x10", "4x10", "1x15"};
 #define N_CABS 4
 #define CAB_NONE 0
@@ -74,7 +76,7 @@ static const char *kCabOpts[] = {"DI", "8x10", "4x10", "1x15"};
  * change of character, not of loudness: measured with tests/amp_test's Plank
  * line at Gain 50, the 4x10, flat EQ, Blend 0, Comp 0, to about -18 dBFS RMS
  * (scripts/test.sh calibrate). */
-static const float kVoiceTrimDb[N_VOICES] = {12.9f, -2.5f, -3.0f, -0.4f, -6.8f, 14.3f};
+static const float kVoiceTrimDb[N_VOICES] = {10.9f, -4.8f, -4.9f, -1.2f, -8.4f, 12.8f};
 
 enum Kind { K_ENUM, K_NUM };
 typedef struct {
@@ -171,6 +173,8 @@ typedef struct {
     double      cab_z[CAB_MAX_BQ][2]; /* ... their states (double: a 40 Hz high-pass at 44.1k) */
     int         cab_n;
     float       cab_g;                /* its level match */
+    float       cab_rev[CAB_TEX_TAPS];      /* its texture FIR, reversed: a forward dot product */
+    float       cab_hist[2 * CAB_TEX_TAPS]; int cab_pos;   /* doubled ring: a contiguous window */
     float       out_g;                /* the output gain, approached across a block */
     int         quiet;                /* blocks of silence in and out: stop computing */
     int         live;                 /* has played audio: a voice change crossfades */
@@ -190,6 +194,8 @@ static void choose_cab(amp_t *a) {
     for (int k = 0; k < a->cab_n; k++) a->cab_c[k] = bq_make(&kBassCabs[m].s[k], AMP_SR);
     a->cab_g = m < 0 ? 1.0f : (float)cab_norm(a->cab_c, a->cab_n, AMP_SR);
     memset(a->cab_z, 0, sizeof a->cab_z);
+    if (m >= 0) for (int k = 0; k < CAB_TEX_TAPS; k++) a->cab_rev[k] = kCabTex[m][CAB_TEX_TAPS - 1 - k];
+    memset(a->cab_hist, 0, sizeof a->cab_hist); a->cab_pos = 0;
 }
 
 /* Blend's crossover: Linkwitz-Riley at 200 Hz (two Butterworth sections
@@ -223,7 +229,7 @@ static inline float biquad(const bq_t *q, float *z, float x) {
 typedef struct { float sign; int delay; float fc[3]; } phase_fit_t;
 #include "phase_fit.h"
 
-static const float kDiMatchDb[N_VOICES] = {6.0f, 6.2f, 2.3f, 7.4f, 6.5f, 6.9f};
+static const float kDiMatchDb[N_VOICES] = {6.1f, 6.2f, 3.0f, 7.8f, 6.8f, 7.1f};
 
 static void set_value(amp_t *a, int i, float v) {
     const param_def_t *p = &PARAMS[i];
@@ -412,7 +418,13 @@ static void amp_process(void *inst, int16_t *audio, int frames) {
                     z[1] = c->b2 * u - c->a2 * o;
                     u = o;
                 }
-                v = (float)u * a->cab_g;
+                const int L = CAB_TEX_TAPS;               /* ... and its grain */
+                a->cab_hist[a->cab_pos] = a->cab_hist[a->cab_pos + L] = (float)u * a->cab_g;
+                const float *w = &a->cab_hist[a->cab_pos + 1];         /* oldest .. newest */
+                float acc = 0.0f;
+                for (int k = 0; k < L; k++) acc += a->cab_rev[k] * w[k];
+                if (++a->cab_pos == L) a->cab_pos = 0;
+                v = acc;
             }
             /* Blend: the amp's lows crossfade to the DI's; its highs stay */
             v *= g;

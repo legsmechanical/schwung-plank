@@ -19,61 +19,91 @@
  *   3. The box — the low-mid resonance an 8x10's big sealed cabinet thumps
  *      with, a 4x10's punch, a 1x15's boxy scoop.
  *
- * Judgement, not measurement, past the first step: the break-up peaks and
- * box resonances are where those cabinets are known to put them, not
- * captures of any particular one. Each is level-matched over 100 Hz - 2 kHz
- * at create, so changing cabinet changes the tone, not the loudness.
+ * The 8x10's shape is FITTED (13 sections, 0.4 dB rms) to the averaged,
+ * 1/6-octave-smoothed response of reference captures of a real Ampeg 8x10
+ * (SM57 and AKG C4033, two positions each; not part of this repository):
+ * the broad 90-300 Hz hump, the scoop to -6 dB at 900 Hz, the comb of the
+ * cones from 1 to 2 kHz, the presence at 3 kHz, and the cliff at 6-7 kHz.
+ * The 4x10 and 1x15 have no captures to fit; they are the 8x10 moved by
+ * physics — a ported box underneath, less box thump, and for the 15" the
+ * cone's modes a 10"-to-15" size ratio lower (x0.62).
+ *
+ * The biquads carry the shape; a short FIR after them (bass_cab_tex.h,
+ * tools/gen_cabs.py) carries the grain — cone break-up modes and the box's
+ * reflections — which is what makes a cabinet sound like a box in a room
+ * rather than an EQ. Each cabinet is level-matched over 100 Hz - 2 kHz at
+ * create, so changing cabinet changes the tone, not the loudness.
  */
 #pragma once
 #include <cmath>
+#include "bass_cab_tex.h"
 
 enum { BQ_HP, BQ_LP, BQ_PEAK, BQ_LOWSHELF };
 typedef struct { int type; double f, q, db; } bq_spec_t;
-typedef struct { const char *name; int n; bq_spec_t s[8]; } cab_spec_t;
+typedef struct { const char *name; int n; bq_spec_t s[14]; } cab_spec_t;
 
 static const cab_spec_t kBassCabs[] = {
-    /* 8x10, sealed (the classic 810): eight 10" drivers, Legend B810 class
-     * (Fs 52 Hz, Qts 0.65) in one large sealed box: fc ~58 Hz, Qtc ~0.85 — a
-     * little hump just above it. The big box thumps at ~220 Hz; eight cones
-     * comb at the microphone, so the top falls sooner than one 10" does. */
-    {"8x10", 7, {
-        {BQ_HP, 58.0, 0.85, 0},
-        {BQ_PEAK, 220.0, 1.0, 2.5},
-        {BQ_PEAK, 2400.0, 2.0, 3.0},          /* break-up */
-        {BQ_PEAK, 3400.0, 3.0, -5.0},         /* ... and the hole after it */
-        {BQ_LP, 4200.0, 0.9, 0},
-        {BQ_LP, 5500.0, 0.7, 0},
-        {BQ_PEAK, 900.0, 1.4, -1.5},
+    /* 8x10, sealed (the classic 810), fitted. Several sections lean on each
+     * other (the two broad lifts at 115 and 310 Hz make one hump), so read
+     * them as a whole, not one by one. */
+    {"8x10", 13, {
+        {BQ_HP, 44.2, 0.840, 0},
+        {BQ_HP, 71.2, 1.178, 0},
+        {BQ_PEAK, 115.4, 0.652, 8.00},
+        {BQ_PEAK, 310.1, 0.748, 7.97},
+        {BQ_PEAK, 908.8, 6.204, -3.68},
+        {BQ_PEAK, 1310.9, 7.031, 3.59},
+        {BQ_PEAK, 1841.9, 8.000, -7.98},
+        {BQ_PEAK, 2297.0, 0.849, 6.56},
+        {BQ_PEAK, 3133.5, 4.749, 8.00},
+        {BQ_PEAK, 3378.9, 8.000, -4.82},
+        {BQ_PEAK, 5773.7, 6.067, 8.00},
+        {BQ_LP, 5576.2, 0.500, 0},
+        {BQ_LP, 5000.0, 1.776, 0},
     }},
-    /* 4x10, ported: four 10" drivers, tuned ~48 Hz, a 4th-order Butterworth
-     * high-pass (two sections, Q 0.54 and 1.31). The 4x10's punch around
-     * 100 Hz, and the bark of a single 10" breaking up at ~2.8 kHz. */
-    {"4x10", 7, {
+    /* 4x10, ported: the same 10" cones in a smaller box tuned ~48 Hz, a
+     * 4th-order Butterworth high-pass (sections Q 0.54 and 1.31) — deeper
+     * than the sealed 8x10, less of its low-mid thump (310 Hz +5 not +8),
+     * and fewer cones to comb: shallower notches, a little more bark. */
+    {"4x10", 13, {
         {BQ_HP, 48.0, 0.541, 0},
         {BQ_HP, 48.0, 1.307, 0},
-        {BQ_PEAK, 110.0, 1.2, 1.5},
-        {BQ_PEAK, 2800.0, 2.0, 3.5},
-        {BQ_PEAK, 3900.0, 3.0, -4.0},
-        {BQ_LP, 4800.0, 0.9, 0},
-        {BQ_LP, 6500.0, 0.7, 0},
+        {BQ_PEAK, 105.0, 0.700, 6.50},
+        {BQ_PEAK, 310.0, 0.748, 5.00},
+        {BQ_PEAK, 950.0, 6.000, -2.50},
+        {BQ_PEAK, 1390.0, 7.000, 3.00},
+        {BQ_PEAK, 1950.0, 8.000, -5.50},
+        {BQ_PEAK, 2297.0, 0.849, 6.00},
+        {BQ_PEAK, 3133.5, 4.749, 8.00},
+        {BQ_PEAK, 3500.0, 8.000, -4.00},
+        {BQ_PEAK, 5773.7, 6.067, 7.00},
+        {BQ_LP, 5800.0, 0.500, 0},
+        {BQ_LP, 5200.0, 1.776, 0},
     }},
-    /* 1x15, ported: one 15" (Legend BP1525: Fs 32 Hz, Qts 0.48), tuned ~40
-     * Hz with a softer alignment (sections Q 0.5 and 1.0: rounder, longer
-     * bottom). The boxy scoop at ~400 Hz, a 15" breaking up at ~1.2 kHz and
-     * gone by 2.5. */
-    {"1x15", 8, {
-        {BQ_HP, 40.0, 0.5, 0},
-        {BQ_HP, 40.0, 1.0, 0},
-        {BQ_PEAK, 85.0, 1.0, 2.0},
-        {BQ_PEAK, 400.0, 1.2, -3.0},
-        {BQ_PEAK, 1250.0, 1.5, 3.0},
-        {BQ_PEAK, 1900.0, 2.5, -5.0},
-        {BQ_LP, 2300.0, 0.8, 0},
-        {BQ_LP, 3000.0, 0.7, 0},
+    /* 1x15, ported: one 15" (Legend BP1525: Fs 32 Hz, Qts 0.48) tuned ~40
+     * Hz with a softer alignment (Q 0.5 and 1.0: rounder, longer bottom); a
+     * boxy scoop at ~500 Hz; the 8x10's cone modes x0.62 for the bigger
+     * cone, so it breaks up and falls away sooner: gone by 4 kHz, as Eminence
+     * rate a 15" bass driver usable to ~2 kHz. */
+    {"1x15", 14, {
+        {BQ_HP, 40.0, 0.500, 0},
+        {BQ_HP, 40.0, 1.000, 0},
+        {BQ_PEAK, 95.0, 0.700, 8.00},
+        {BQ_PEAK, 260.0, 0.800, 5.00},
+        {BQ_PEAK, 500.0, 1.200, -4.00},
+        {BQ_PEAK, 563.0, 6.204, -3.00},
+        {BQ_PEAK, 813.0, 7.031, 3.00},
+        {BQ_PEAK, 1142.0, 8.000, -6.50},
+        {BQ_PEAK, 1424.0, 0.849, 6.50},
+        {BQ_PEAK, 1943.0, 4.749, 7.00},
+        {BQ_PEAK, 2095.0, 8.000, -4.50},
+        {BQ_PEAK, 2900.0, 6.067, 5.00},
+        {BQ_LP, 3000.0, 0.500, 0},
+        {BQ_LP, 2700.0, 1.776, 0},
     }},
 };
 #define N_BASS_CABS ((int)(sizeof(kBassCabs) / sizeof(kBassCabs[0])))
-#define CAB_MAX_BQ 8
+#define CAB_MAX_BQ 14
 
 typedef struct { double b0, b1, b2, a1, a2; } bq_coef_t;
 
