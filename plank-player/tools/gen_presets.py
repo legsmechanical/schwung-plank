@@ -7,8 +7,7 @@ pickup, tone, brightness, thump — sent as overrides, never saved into PLANK)
 and the amp (PLANK AMP, sent with the first note). Several presets per style
 on different grooves, so a song can move between them.
 
-PLANK AMP voices: 0 Clean, 1 Vintage, 2 SVT, 3 SansAmp, 4 Glass, 5 Sub
-PLANK AMP cabs:   0 DI, 1 8x10, 2 4x10, 3 1x15
+PLANK AMP voices and cabs by name (VOICE, CAB below); drive levels per voice in DRIVE.
 """
 import json, os
 
@@ -21,50 +20,78 @@ BASS = {
     "dark":   dict(pickup=20, tone=20, bright=20, thump=70),   # neck, tone rolled off
     "slap":   dict(pickup=55, tone=75, bright=85, thump=45),   # scooped, zingy
 }
-def amp(voice, gain=40, bass=55, mid=50, treble=50, blend=50, comp=40, cab=1, level=0):
-    return dict(voice=voice, gain=gain, bass=bass, mid=mid, treble=treble, blend=blend, comp=comp, cab=cab, level=level)
+# PLANK AMP's voices and how hard each is driven. Gain values per voice and
+# drive level come from plank-amp/tools/voice_map (distortion against Gain:
+# the same drive level is a different knob position on each voice).
+VOICE = {"Clean": 0, "Vintage": 1, "SVT": 2, "SansAmp": 3, "Glass": 4, "Sub": 5}
+DRIVE = {   # clean, warm, driven, heavy, filthy
+    "Clean":   {"clean": 30, "warm": 70, "driven": 85, "heavy": 95, "filthy": 100},
+    "Vintage": {"clean": 15, "warm": 40, "driven": 70, "heavy": 90, "filthy": 100},
+    "SVT":     {"clean": 15, "warm": 45, "driven": 75, "heavy": 100, "filthy": 100},
+    "SansAmp": {"clean": 0,  "warm": 30, "driven": 60, "heavy": 90, "filthy": 100},
+    "Glass":   {"clean": 15, "warm": 35, "driven": 45, "heavy": 65, "filthy": 85},
+    "Sub":     {"clean": 30, "warm": 70, "driven": 85, "heavy": 95, "filthy": 100},
+}
+# How far a tone intention moves each voice's knobs: the SVT's tone controls
+# swing 25 dB end to end, Clean's a few — so the same "a bit more mid" is a
+# small move on one and a large one on the other.
+EQ_SCALE = {"Clean": 1.0, "Vintage": 1.0, "SVT": 0.35, "SansAmp": 0.7, "Glass": 0.6, "Sub": 1.0}
+CAB = {"DI": 0, "8x10": 1, "4x10": 2, "1x15": 3}
+
+def amp(voice, drive, bass=0, mid=0, treble=0, blend=50, comp=40, cab="8x10"):
+    """bass/mid/treble: a tone intention, -20..+20 around flat."""
+    k = EQ_SCALE[voice]
+    eq = lambda x: int(round(max(0, min(100, 50 + x * k))))
+    return dict(voice=VOICE[voice], gain=DRIVE[voice][drive], bass=eq(bass), mid=eq(mid), treble=eq(treble),
+                blend=blend, comp=comp, cab=CAB[cab], level=0)
 
 # (name, style, pattern, bass, amp)
 PRESETS = [
- ("Rock Solid",       "Root Rock",   "1A Root 8ths",       "pbass",  amp(2, 45, 55, 55, 50, 60, 45, 1)),
- ("Rock Walk-Up",     "Root Rock",   "4A Walk-Up",         "pbass",  amp(2, 45, 55, 55, 50, 60, 45, 1)),
- ("Rock Octaves",     "Root Rock",   "3A Driving Octaves", "bright", amp(2, 55, 50, 60, 55, 55, 50, 1)),
- ("Punk Downstrokes", "Punk",        "1A Downpicked 8ths", "bright", amp(3, 55, 50, 60, 60, 45, 50, 1)),
- ("Punk Stops",       "Punk",        "3A Stop Hits",       "bright", amp(3, 55, 50, 60, 60, 45, 50, 1)),
- ("Hardcore Rumble",  "Hardcore",    "1A 16th Downpicking","bright", amp(4, 55, 55, 55, 55, 50, 60, 1, -3)),
- ("Post-Punk Hook",   "Post-Punk",   "1A High Melody",     "bright", amp(1, 40, 40, 55, 70, 60, 50, 2)),
- ("Post-Punk Drive",  "Post-Punk",   "2A Driving 8ths",    "bright", amp(3, 45, 45, 60, 65, 50, 50, 2)),
- ("Motorik Engine",   "Motorik",     "1A Motorik 8ths",    "pbass",  amp(1, 35, 55, 55, 50, 60, 55, 1)),
- ("New Wave Pulse",   "New Wave",    "1A Muted 8ths",      "bright", amp(0, 25, 50, 50, 60, 60, 60, 2)),
- ("Goth Melody",      "Goth",        "1A High Melody",     "bright", amp(3, 40, 45, 60, 70, 55, 45, 2)),
- ("Indie Counter",    "Indie",       "2A Melodic Counter", "jazz",   amp(1, 30, 55, 50, 55, 60, 45, 2)),
- ("Garage Stomp",     "Garage",      "2A Stomp",           "pbass",  amp(3, 50, 55, 60, 55, 50, 40, 1)),
- ("Metal Gallop",     "Gallop",      "1A Gallop",          "bright", amp(3, 50, 50, 55, 65, 55, 55, 1)),
- ("Doom Crawl",       "Doom",        "2A Crawl",           "dark",   amp(4, 70, 65, 45, 40, 60, 40, 1)),
- ("Thrash Pedal",     "Thrash",      "1A 16th Pedal",      "bright", amp(3, 60, 50, 50, 65, 50, 60, 1)),
- ("Motown Walk",      "Motown",      "1A Syncopated Walk", "flat",   amp(1, 30, 60, 50, 35, 70, 45, 3)),
- ("Motown Two-Feel",  "Motown",      "2A Two-Feel",        "flat",   amp(1, 30, 60, 50, 35, 70, 45, 3)),
- ("Stax Pocket",      "Stax",        "1A Pocket",          "pbass",  amp(1, 35, 60, 50, 40, 65, 45, 3)),
- ("Funk on the One",  "Funk",        "1A On the One",      "jazz",   amp(0, 30, 60, 45, 60, 60, 55, 2)),
- ("Funk Slinky",      "Funk",        "4A Slinky",          "jazz",   amp(0, 30, 60, 45, 60, 60, 55, 2)),
- ("Slap Octaves",     "Slap",        "1A Thumb-Pop Octaves","slap",  amp(0, 25, 65, 35, 70, 60, 65, 2)),
- ("Slap Ghosts",      "Slap",        "3A Ghosted Groove",  "slap",   amp(0, 25, 65, 35, 70, 60, 65, 2)),
- ("Disco Octaves",    "Disco",       "1A Octaves",         "jazz",   amp(0, 25, 55, 50, 60, 60, 55, 2)),
- ("Chic Walk",        "Disco",       "3A Chic Walk",       "jazz",   amp(0, 25, 55, 50, 60, 60, 55, 2)),
- ("Afrobeat Ostinato","Afrobeat",    "1A Ostinato",        "pbass",  amp(1, 30, 60, 55, 45, 65, 45, 3)),
- ("Minneapolis Pump", "Minneapolis", "2A Octave Pump",     "bright", amp(3, 35, 60, 45, 60, 55, 60, 0)),
- ("One Drop",         "One Drop",    "1A One Drop Line",   "dark",   amp(5, 30, 70, 45, 30, 70, 45, 3)),
- ("Dub Pressure",     "Dub",         "1A Deep Line",       "dark",   amp(5, 35, 75, 40, 25, 75, 50, 3)),
- ("Ska Walk",         "Ska",         "1A Walking Ska",     "pbass",  amp(1, 30, 55, 55, 50, 60, 40, 3)),
- ("Blues Shuffle",    "Blues",       "1A Shuffle Walk",    "pbass",  amp(1, 40, 60, 55, 45, 60, 40, 3)),
- ("Country Two-Beat", "Country",     "1A Two-Beat",        "pbass",  amp(0, 25, 55, 50, 50, 60, 40, 3)),
- ("Upright Walk",     "Walking",     "1A Walking",         "dark",   amp(0, 20, 60, 50, 35, 65, 35, 0)),
- ("Bossa Nova",       "Bossa",       "1A Bossa",           "dark",   amp(0, 20, 60, 45, 35, 65, 35, 0)),
- ("Tumbao",           "Tumbao",      "1A Tumbao",          "pbass",  amp(0, 25, 60, 50, 40, 60, 40, 3)),
- ("House Off-beat",   "House",       "1A Off-beat",        "jazz",   amp(5, 30, 65, 45, 45, 65, 60, 0)),
- ("Hip-Hop Sub",      "Hip-Hop",     "1A Sub Hold",        "dark",   amp(5, 35, 80, 35, 25, 80, 55, 0)),
- ("Hip-Hop Slide",    "Hip-Hop",     "3A Slide Sub",       "dark",   amp(5, 35, 80, 35, 25, 80, 55, 0)),
+ ("Rock Solid",       "Root Rock",   "1A Root 8ths",        "pbass",  amp("SVT", "warm", 5, 10, 0, 60, 45, "8x10")),
+ ("Rock Walk-Up",     "Root Rock",   "4A Walk-Up",          "pbass",  amp("SVT", "warm", 5, 10, 0, 60, 45, "8x10")),
+ ("Rock Octaves",     "Root Rock",   "3A Driving Octaves",  "bright", amp("SVT", "driven", 0, 10, 5, 55, 50, "8x10")),
+ ("Punk Downstrokes", "Punk",        "1A Downpicked 8ths",  "bright", amp("SansAmp", "driven", 5, 5, 5, 50, 50, "8x10")),
+ ("Punk Stops",       "Punk",        "3A Stop Hits",        "bright", amp("SansAmp", "driven", 5, 5, 5, 50, 50, "8x10")),
+ ("Hardcore Rumble",  "Hardcore",    "1A 16th Downpicking", "bright", amp("Glass", "heavy", 5, 10, 0, 60, 60, "8x10")),
+ ("Post-Punk Hook",   "Post-Punk",   "1A High Melody",      "bright", amp("SansAmp", "warm", -10, 5, 10, 55, 50, "4x10")),
+ ("Post-Punk Drive",  "Post-Punk",   "2A Driving 8ths",     "bright", amp("SansAmp", "driven", -5, 10, 5, 50, 50, "4x10")),
+ ("Motorik Engine",   "Motorik",     "1A Motorik 8ths",     "pbass",  amp("SVT", "warm", 5, 0, 0, 60, 55, "8x10")),
+ ("New Wave Pulse",   "New Wave",    "1A Muted 8ths",       "bright", amp("Clean", "clean", -5, 0, 10, 60, 60, "4x10")),
+ ("Goth Melody",      "Goth",        "1A High Melody",      "bright", amp("SansAmp", "warm", -10, 10, 10, 55, 45, "4x10")),
+ ("Indie Counter",    "Indie",       "2A Melodic Counter",  "jazz",   amp("Vintage", "warm", 0, 5, 0, 60, 45, "4x10")),
+ ("Garage Stomp",     "Garage",      "2A Stomp",            "pbass",  amp("SansAmp", "heavy", 5, 10, 0, 50, 40, "8x10")),
+ ("Metal Gallop",     "Gallop",      "1A Gallop",           "bright", amp("Glass", "driven", 0, 10, 10, 60, 55, "8x10")),
+ ("Doom Crawl",       "Doom",        "2A Crawl",            "dark",   amp("Glass", "filthy", 10, -5, -10, 70, 40, "8x10")),
+ ("Thrash Pedal",     "Thrash",      "1A 16th Pedal",       "bright", amp("Glass", "heavy", 0, 5, 10, 55, 60, "8x10")),
+ ("Motown Walk",      "Motown",      "1A Syncopated Walk",  "flat",   amp("Vintage", "clean", 10, 0, -15, 70, 45, "1x15")),
+ ("Motown Two-Feel",  "Motown",      "2A Two-Feel",         "flat",   amp("Vintage", "clean", 10, 0, -15, 70, 45, "1x15")),
+ ("Stax Pocket",      "Stax",        "1A Pocket",           "pbass",  amp("Vintage", "warm", 10, 0, -10, 65, 45, "1x15")),
+ ("Funk on the One",  "Funk",        "1A On the One",       "jazz",   amp("Clean", "clean", 10, -5, 10, 60, 55, "4x10")),
+ ("Funk Slinky",      "Funk",        "4A Slinky",           "jazz",   amp("Clean", "clean", 10, -5, 10, 60, 55, "4x10")),
+ ("Slap Octaves",     "Slap",        "1A Thumb-Pop Octaves","slap",   amp("Clean", "clean", 15, -15, 20, 60, 65, "4x10")),
+ ("Slap Ghosts",      "Slap",        "3A Ghosted Groove",   "slap",   amp("Clean", "clean", 15, -15, 20, 60, 65, "4x10")),
+ ("Disco Octaves",    "Disco",       "1A Octaves",          "jazz",   amp("Clean", "clean", 5, 0, 10, 60, 55, "4x10")),
+ ("Chic Walk",        "Disco",       "3A Chic Walk",        "jazz",   amp("Clean", "clean", 5, 0, 10, 60, 55, "4x10")),
+ ("Afrobeat Ostinato","Afrobeat",    "1A Ostinato",         "pbass",  amp("Vintage", "warm", 10, 5, -5, 65, 45, "1x15")),
+ ("Minneapolis Pump", "Minneapolis", "2A Octave Pump",      "bright", amp("SansAmp", "warm", 10, -5, 10, 55, 60, "DI")),
+ ("One Drop",         "One Drop",    "1A One Drop Line",    "dark",   amp("Sub", "clean", 20, -5, -20, 70, 45, "1x15")),
+ ("Dub Pressure",     "Dub",         "1A Deep Line",        "dark",   amp("Sub", "warm", 20, -10, -20, 75, 50, "1x15")),
+ ("Ska Walk",         "Ska",         "1A Walking Ska",      "pbass",  amp("Vintage", "clean", 5, 5, 0, 60, 40, "1x15")),
+ ("Blues Shuffle",    "Blues",       "1A Shuffle Walk",     "pbass",  amp("SVT", "warm", 10, 5, -5, 60, 40, "8x10")),
+ ("Country Two-Beat", "Country",     "1A Two-Beat",         "pbass",  amp("Clean", "clean", 5, 0, 0, 60, 40, "1x15")),
+ ("Upright Walk",     "Walking",     "1A Walking",          "dark",   amp("Vintage", "clean", 10, 0, -15, 65, 35, "DI")),
+ ("Bossa Nova",       "Bossa",       "1A Bossa",            "dark",   amp("Vintage", "clean", 10, -5, -15, 65, 35, "DI")),
+ ("Tumbao",           "Tumbao",      "1A Tumbao",           "pbass",  amp("Vintage", "clean", 10, 0, -5, 60, 40, "1x15")),
+ ("House Off-beat",   "House",       "1A Off-beat",         "jazz",   amp("Sub", "clean", 15, -5, 0, 65, 60, "DI")),
+ ("Hip-Hop Sub",      "Hip-Hop",     "1A Sub Hold",         "dark",   amp("Sub", "clean", 20, -10, -15, 80, 55, "DI")),
+ ("Hip-Hop Slide",    "Hip-Hop",     "3A Slide Sub",        "dark",   amp("Sub", "clean", 20, -10, -15, 80, 55, "DI")),
 ]
+
+# Each preset's Level, from rendering it (tools/level_presets.py writes
+# tools/preset_levels.json): presets come out at about the same loudness.
+_lv = os.path.join(os.path.dirname(os.path.abspath(__file__)), "preset_levels.json")
+LEVELS = json.load(open(_lv)) if os.path.exists(_lv) else {}
+PRESETS = [(n, st, pt, b, dict(a, level=LEVELS.get(n, 0))) for n, st, pt, b, a in PRESETS]
 
 here = os.path.dirname(os.path.abspath(__file__))
 names = set()

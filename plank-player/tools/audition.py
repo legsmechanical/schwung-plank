@@ -19,7 +19,7 @@ os.makedirs("build/audition", exist_ok=True)
 md = ["# PLANK suite audition", "", "Each preset plays Am F C G, a bar each: PLANK PLAYER -> PLANK -> PLANK AMP.", ""]
 for title, styles in GROUPS:
     pcm = []; t = 0.0; levels = levels if "levels" in dir() else []
-    md += ["## " + title, "", "| at | preset | style, pattern | tempo |", "|---|---|---|---|"]
+    md += ["## " + title, "", "| at | preset | style, pattern | amp | tempo |", "|---|---|---|---|---|"]
     for name, st in presets:
         if st["sty"] not in styles: continue
         bpm = TEMPO.get(st["sty"], 100)
@@ -31,7 +31,9 @@ for title, styles in GROUPS:
         x = x[: int((4 * 4 * 60 / bpm + 1.0) * 44100)]
         r = 10 * np.log10((x.astype(float) ** 2).mean() / 32768 ** 2); pk = 20 * np.log10(np.abs(x).max() / 32768)
         levels.append((name, r, pk))
-        md.append("| %d:%04.1f | %s | %s %s | %d |" % (t // 60, t % 60, name, st["sty"], st["pat"], bpm))
+        VOICES = ["Clean", "Vintage", "SVT", "SansAmp", "Glass", "Sub"]; CABS = ["DI", "8x10", "4x10", "1x15"]
+        ampdesc = "%s, Gain %d, %s" % (VOICES[st["a_voice"]], st["a_gain"], CABS[st["a_cab"]])
+        md.append("| %d:%04.1f | %s | %s %s | %s | %d |" % (t // 60, t % 60, name, st["sty"], st["pat"], ampdesc, bpm))
         pcm.append(x); pcm.append(np.zeros((22050, 2), dtype=np.int16)); t += (len(x) + 22050) / 44100
     out = "build/audition/%s_%s.wav" % (title.split()[0], "_".join(title.split()[1:]).replace(",", ""))
     w = wave.open(out, "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100); w.writeframes(np.concatenate(pcm).tobytes()); w.close()
