@@ -89,7 +89,7 @@ static const host_api_v1_t *g_host = NULL;
 /* ---- Plank's control protocol (plank_plugin.cpp) ---- */
 enum { CC_STROKE = 21, CC_LEGATO_NEXT = 28, CC_GHOST = 31, CC_STYLE_NEXT = 32, CC_TECH = 33,
        CC_SLIDE_IN = 34, CC_FALL = 35, CC_NOTE_MUTE = 102, CC_SUSTAIN = 106, CC_RING = 107,
-       CC_GLIDE_MS = 109, CC_FRETS = 112, CC_PICK_DEPTH = 25, CC_NOISE = 62, CC_CLEAR = 119 };
+       CC_GLIDE_MS = 109, CC_FRETS = 112, CC_PICK_DEPTH = 25, CC_NOISE = 62, CC_SLIDE_MS = 61, CC_CLEAR = 119 };
 enum { TECH_FINGER = 1, TECH_PICK = 2, TECH_SLAP = 3 };
 
 #define FRAMES_PER_MS 44.1
@@ -108,11 +108,12 @@ enum { TECH_FINGER = 1, TECH_PICK = 2, TECH_SLAP = 3 };
  * everything it does is visible and editable afterwards. Every style starts
  * from kStyleBase, so switching style resets what the last one set. "Custom"
  * writes nothing. ring/sustain/glide_ms/depth/frets/noise are Plank's (feel):
- * noise is the hands — rough for punk and metal, tidy for disco and dub. */
+ * noise is the hands — rough for punk and metal, tidy for disco and dub;
+ * slide is Plank's Slide Time, ms per fret: slow drags for doom, dub, hip-hop. */
 static const char *kStyleBase =
     "tech=0 stroke=0 register=1 length=90 legato=1 slides=1 mute=0 mute_rule=0 accent=100 "
     "ghost=0 ghost_vel=50 pop_split=64 "
-    "ring=0 sustain=100 glide_ms=35 depth=100 frets=1 noise=50";
+    "ring=0 sustain=100 glide_ms=35 depth=100 frets=1 noise=50 slide=12";
 static const struct { const char *name, *set; } kStyles[] = {
     {"Natural",       ""},
     {"Literal",       "register=0 length=100 legato=0 slides=0"},
@@ -128,7 +129,7 @@ static const struct { const char *name, *set; } kStyles[] = {
     {"Garage",        "tech=1 stroke=2 length=85 noise=65"},
     /* metal */
     {"Gallop",        "tech=0 length=70"},
-    {"Doom",          "tech=1 register=2 length=100 ring=60 glide_ms=80 noise=60"},
+    {"Doom",          "tech=1 register=2 length=100 ring=60 glide_ms=80 noise=60 slide=30"},
     {"Thrash",        "tech=1 stroke=1 length=65 mute=40 mute_rule=2 noise=65"},
     /* soul and funk */
     {"Motown",        "tech=0 length=95 mute=25 mute_rule=1 ghost=1 ghost_vel=55 sustain=60 noise=45"},
@@ -140,7 +141,7 @@ static const struct { const char *name, *set; } kStyles[] = {
     {"Minneapolis",   "tech=0 length=40 register=3 noise=35"},
     /* reggae */
     {"One Drop",      "tech=0 length=90 ring=20 noise=35"},
-    {"Dub",           "tech=0 register=2 length=100 ring=40 glide_ms=60 noise=25"},
+    {"Dub",           "tech=0 register=2 length=100 ring=40 glide_ms=60 noise=25 slide=25"},
     {"Ska",           "tech=0 length=60 noise=45"},
     /* roots and jazz */
     {"Blues",         "tech=0 length=85 noise=60"},
@@ -150,7 +151,7 @@ static const struct { const char *name, *set; } kStyles[] = {
     {"Tumbao",        "tech=0 length=95 noise=50"},
     /* electronic */
     {"House",         "tech=0 length=45 noise=20"},
-    {"Hip-Hop",       "tech=0 register=2 length=100 sustain=100 glide_ms=90 noise=25"},
+    {"Hip-Hop",       "tech=0 register=2 length=100 sustain=100 glide_ms=90 noise=25 slide=35"},
     {"Custom",        NULL},
 };
 #define N_STYLES ((int)(sizeof(kStyles) / sizeof(kStyles[0])))
@@ -343,13 +344,14 @@ static int pidx(const char *key) {
 /* The feel Plank is told to play with, as overrides. Technique is the one
  * PLAYER also shows: it is the player's decision, and it changes how PLAYER
  * plays (strokes for a pick, pops for slap). */
-enum Scale7 { V_PCT, V_ONOFF, V_MS500, V_PCT200, V_TECH };
+enum Scale7 { V_PCT, V_ONOFF, V_MS500, V_PCT200, V_TECH, V_SLIDE };
 static const struct { const char *key; int cc; Scale7 how; } kFeel[] = {
     {"tech", CC_TECH, V_TECH},     {"ring", CC_RING, V_PCT},          {"sustain", CC_SUSTAIN, V_PCT},
     {"glide_ms", CC_GLIDE_MS, V_MS500}, {"depth", CC_PICK_DEPTH, V_PCT200}, {"frets", CC_FRETS, V_ONOFF},
-    {"noise", CC_NOISE, V_PCT},
+    {"noise", CC_NOISE, V_PCT}, {"slide", CC_SLIDE_MS, V_SLIDE},
 };
 #define N_FEEL ((int)(sizeof(kFeel) / sizeof(kFeel[0])))
+static_assert(sizeof(kFeel) / sizeof(kFeel[0]) <= 8, "player_t::feel holds 8");
 
 /* A preset can carry the whole rig. The BASS settings go to Plank as
  * overrides from tick, like the feel. The AMP settings go to Plank AMP with
@@ -378,6 +380,7 @@ static int feel_value(int v, Scale7 how) {
         case V_MS500:  return (v * 127 + 250) / 500;
         case V_PCT200: return (v * 127 + 100) / 200;
         case V_TECH:   return v + 1;                    /* Finger 1, Pick 2, Slap 3 */
+        case V_SLIDE:  return ((v - 2) * 127 + 29) / 58;   /* Plank's 2..60 ms per fret */
     }
     return 0;
 }
@@ -416,7 +419,7 @@ typedef struct {
     int      next_up;
     uint64_t idle_since;
     /* the feel the style sends Plank, and what is still to send */
-    int      feel[8];
+    int      feel[8];       /* one per kFeel row: 8 now, all of it */
     uint32_t feel_dirty;
     /* the rig a preset carries (UNSET where it does not say) */
     int      bass[8], amp[12];
