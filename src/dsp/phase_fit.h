@@ -21,11 +21,11 @@ static const phase_fit_t kPhaseFit[] = {
     {-1.0f, 820, {43.3f, 43.3f, 43.3f}},   /* voice 3 cab 2: worst 111 deg */
     {1.0f, 628, {24.6f, 24.6f, 21.4f}},   /* voice 3 cab 3: worst 123 deg */
     {-1.0f, 336, {43.3f, 43.3f, 32.7f}},   /* voice 3 cab 4: worst 38 deg */
-    {1.0f, 236, {57.5f, 57.5f, 57.5f}},   /* voice 4 cab 0: worst 30 deg */
-    {1.0f, 256, {57.5f, 57.5f, 49.9f}},   /* voice 4 cab 1: worst 31 deg */
-    {-1.0f, 936, {32.7f, 32.7f, 32.7f}},   /* voice 4 cab 2: worst 63 deg */
-    {-1.0f, 592, {37.6f, 32.7f, 32.7f}},   /* voice 4 cab 3: worst 66 deg */
-    {1.0f, 264, {49.9f, 49.9f, 43.3f}},   /* voice 4 cab 4: worst 45 deg */
+    {1.0f, 316, {76.3f, 76.3f, 12.2f}},   /* voice 4 cab 0: worst 16 deg */
+    {1.0f, 420, {271.9f, 76.3f, 6.9f}},   /* voice 4 cab 1: worst 19 deg */
+    {1.0f, 888, {57.5f, 49.9f, 49.9f}},   /* voice 4 cab 2: worst 67 deg */
+    {1.0f, 544, {57.5f, 57.5f, 49.9f}},   /* voice 4 cab 3: worst 49 deg */
+    {1.0f, 480, {271.9f, 87.8f, 6.0f}},   /* voice 4 cab 4: worst 26 deg */
     {-1.0f, 172, {49.9f, 49.9f, 43.3f}},   /* voice 5 cab 0: worst 15 deg */
     {-1.0f, 228, {66.2f, 57.5f, 37.6f}},   /* voice 5 cab 1: worst 8 deg */
     {-1.0f, 532, {271.9f, 271.9f, 21.4f}},   /* voice 5 cab 2: worst 150 deg */

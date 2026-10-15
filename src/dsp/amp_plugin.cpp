@@ -39,7 +39,7 @@
 #include "generated/dsp_amp_vintage.hpp"
 #include "generated/dsp_amp_rock.hpp"
 #include "generated/dsp_amp_grit.hpp"
-#include "generated/dsp_amp_fuzz.hpp"
+#include "generated/dsp_amp_glass.hpp"
 #include "generated/dsp_amp_sub.hpp"
 #include "gx/cab_irs.h"
 /* The host headers are C11; its layout checks are static_assert in C++. */
@@ -59,9 +59,9 @@
  *   Vintage  a flip-top valve amp      Motown, soul, reggae, jazz
  *   Rock     an all-valve rock stack   rock, punk, metal
  *   Grit     a tube-emulating drive    post-punk, goth, garage, new wave
- *   Fuzz     a fuzz over clean lows    hardcore, doom, thrash
+ *   Glass    a Microtubes-style CMOS bass drive (amp_glass.dsp)   metal, hardcore, modern
  *   Sub      round and deep            dub, hip-hop, house */
-static const char *kVoiceOpts[] = {"Clean", "Vintage", "Rock", "Grit", "Fuzz", "Sub"};
+static const char *kVoiceOpts[] = {"Clean", "Vintage", "Rock", "Grit", "Glass", "Sub"};
 #define N_VOICES 6
 /* DI is no cabinet: the amp straight into the desk. */
 static const char *kCabOpts[] = {"DI", "4x10", "2x10", "1x15", "Bassman"};
@@ -72,7 +72,7 @@ static const char *kCabOpts[] = {"DI", "4x10", "2x10", "1x15", "Bassman"};
  * change of character, not of loudness: measured with tests/amp_test's CHONK
  * line at Gain 50, the 4x10, flat EQ, Blend 0, Comp 0, to about -18 dBFS RMS
  * (scripts/test.sh calibrate). */
-static const float kVoiceTrimDb[N_VOICES] = {12.5f, -2.8f, -7.5f, -15.5f, -1.2f, 13.0f};
+static const float kVoiceTrimDb[N_VOICES] = {12.5f, -2.8f, -7.5f, -15.5f, -10.5f, 13.0f};
 
 enum Kind { K_ENUM, K_NUM };
 typedef struct {
@@ -140,7 +140,7 @@ static dsp *new_voice(int v) {
         case 1: return new (std::nothrow) DSP_Amp_vintage();
         case 2: return new (std::nothrow) DSP_Amp_rock();
         case 3: return new (std::nothrow) DSP_Amp_grit();
-        case 4: return new (std::nothrow) DSP_Amp_fuzz();
+        case 4: return new (std::nothrow) DSP_Amp_glass();
         default: return new (std::nothrow) DSP_Amp_sub();
     }
 }
@@ -220,7 +220,7 @@ static inline float biquad(const bq_t *q, float *z, float x) {
 typedef struct { float sign; int delay; float fc[3]; } phase_fit_t;
 #include "phase_fit.h"
 
-static const float kDiMatchDb[N_VOICES] = {7.5f, 7.6f, 7.1f, 6.4f, 5.0f, 7.4f};
+static const float kDiMatchDb[N_VOICES] = {7.5f, 7.6f, 7.1f, 6.4f, 7.3f, 7.4f};
 
 static void set_value(amp_t *a, int i, float v) {
     const param_def_t *p = &PARAMS[i];

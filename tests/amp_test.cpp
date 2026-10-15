@@ -65,7 +65,7 @@ static std::vector<int16_t> take(const char *k1, const char *v1, const char *k2 
 
 int main(int argc, char **argv) {
     api = move_audio_fx_init_v2(NULL);
-    const char *voices[6] = {"Clean", "Vintage", "Rock", "Grit", "Fuzz", "Sub"};
+    const char *voices[6] = {"Clean", "Vintage", "Rock", "Grit", "Glass", "Sub"};
     auto base = [&](const char *voice) { fresh(); api->set_param(inst, "voice", voice); api->set_param(inst, "blend", "0"); api->set_param(inst, "comp", "0"); };
 
     if (argc > 1 && !strcmp(argv[1], "calibrate")) {
@@ -132,11 +132,11 @@ int main(int argc, char **argv) {
     {   /* on a driven voice, Blend 100 makes the lows clean: a low sine's harmonics
          * below the crossover drop */
         auto lowthd = [&](const char *blend) {
-            fresh(); api->set_param(inst, "voice", "Fuzz"); api->set_param(inst, "gain", "80"); api->set_param(inst, "blend", blend); api->set_param(inst, "cab", "DI"); api->set_param(inst, "comp", "0");
+            fresh(); api->set_param(inst, "voice", "Glass"); api->set_param(inst, "gain", "80"); api->set_param(inst, "blend", blend); api->set_param(inst, "cab", "DI"); api->set_param(inst, "comp", "0");
             std::vector<int16_t> x(2 * 88200); for (size_t i = 0; i < x.size() / 2; i++) x[2 * i] = x[2 * i + 1] = (int16_t)(0.15 * 32767 * sin(2 * M_PI * 41.2 * i / 44100));
             auto y = run(x); return band_db(y, 38, 45) - band_db(y, 75, 130); };
         double d0 = lowthd("0"), d100 = lowthd("100");
-        char w[96]; snprintf(w, sizeof w, "Fuzz: Blend 100 puts a clean fundamental under it (fund/harm %.1f -> %.1f dB)", d0, d100);
+        char w[96]; snprintf(w, sizeof w, "Glass: Blend 100 puts a clean fundamental under it (fund/harm %.1f -> %.1f dB)", d0, d100);
         check(d100 > d0 + 6, w); }
     /* Comp: loud and soft playing come out closer together */
     {
@@ -172,7 +172,7 @@ int main(int argc, char **argv) {
     api->set_param(inst, "cab", "3"); api->get_param(inst, "cab", b, sizeof b); check(!strcmp(b, "1x15"), "an enum is accepted by index and read back by name");
     check(api->get_param(inst, "nope", b, sizeof b) < 0, "an unknown key reads back negative");
     { char big[8192]; int n = api->get_param(inst, "chain_params", big, sizeof big); check(n > 0 && big[n - 1] == ']', "chain_params is complete"); }
-    { fresh(); api->set_param(inst, "voice", "Fuzz"); api->set_param(inst, "gain", "100"); api->set_param(inst, "bass", "100");
+    { fresh(); api->set_param(inst, "voice", "Glass"); api->set_param(inst, "gain", "100"); api->set_param(inst, "bass", "100");
       api->set_param(inst, "treble", "100"); api->set_param(inst, "blend", "100"); api->set_param(inst, "comp", "100"); api->set_param(inst, "level", "12");
       auto y = run(chord(2.0, 0.0)); bool finite = true; for (int16_t v : y) if (v == -32768) finite = false;
       check(finite, "everything at maximum: clipped at full scale, never wrapped"); }
@@ -190,7 +190,7 @@ int main(int argc, char **argv) {
       check(v_ok && g_ok && bl_ok && c_ok && cab_ok && atoi(b3) == -6, "CCs set Voice, Gain, Blend, Comp, Cab and Level; a note changes nothing"); }
 
     /* cost: the dearest voice with everything in */
-    fresh(); api->set_param(inst, "voice", "Fuzz"); api->set_param(inst, "cab", "2x10");
+    fresh(); api->set_param(inst, "voice", "Glass"); api->set_param(inst, "cab", "2x10");
     auto x = chord(20.0); clock_t t0 = clock(); run(x); double cpu = (double)(clock() - t0) / CLOCKS_PER_SEC;
     printf("amp: %.0fx realtime on this machine (%.0f us per 128-frame block)\n", 20.0 / cpu, cpu / (20.0 * 44100 / 128) * 1e6);
 
