@@ -3,7 +3,7 @@
   "name": "CHONK AMP",
   "abbrev": "CAMP",
   "version": "0.1.0",
-  "description": "A light bass amp: Clean, Vintage, Rock and Grit on Guitarix's tube and tone-stack models, Glass (a Microtubes-style CMOS bass drive) and Sub; bass cabinets (8x10, 4x10, 1x15) modelled from bass speakers' data; a compressor in front and Blend, which keeps the lows clean under a driven voice.",
+  "description": "A light bass amp: an Ampeg SVT preamp (GxSVT), a SansAmp Bass Driver DI (Bass21), Glass (a Microtubes-style CMOS drive), plus Clean, Vintage and Sub; bass cabinets (8x10, 4x10, 1x15) modelled from bass speakers' data; a compressor in front and Blend, which keeps the lows clean under a driven voice.",
   "author": "legsmechanical",
   "license": "GPL-3.0-or-later",
   "dsp": "chonk-amp.so",
@@ -20,12 +20,12 @@
         "options": [
           "Clean",
           "Vintage",
-          "Rock",
-          "Grit",
+          "SVT",
+          "SansAmp",
           "Glass",
           "Sub"
         ],
-        "default": "Rock"
+        "default": "SVT"
       },
       {
         "key": "gain",
@@ -123,12 +123,12 @@
               "options": [
                 "Clean",
                 "Vintage",
-                "Rock",
-                "Grit",
+                "SVT",
+                "SansAmp",
                 "Glass",
                 "Sub"
               ],
-              "default": "Rock"
+              "default": "SVT"
             },
             {
               "key": "gain",

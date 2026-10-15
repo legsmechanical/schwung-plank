@@ -4,28 +4,28 @@ A light bass amp and speaker cabinet for Schwung / Move, as an audio effect.
 Built to sit behind [CHONK](https://github.com/legsmechanical/schwung-chonk)
 and CHONK PLAYER; any bass works.
 
-The amps are [Guitarix](https://guitarix.org)'s tube stages and tone stacks
-(GPL-2.0-or-later; see `src/dsp/gx/COPYING.guitarix`), arranged as six bass
-voices in `src/dsp/faust/amp_*.dsp` and run at twice the sample rate. Glass is
-our own: a CMOS bass drive in the manner of a Darkglass Microtubes, its CD4049
-inverter modelled from Köper & Holters' measured MOSFET model ("Taming the Red
-Llama", DAFx-20, CC BY 3.0; `tools/gen_cmos.py`).
+The voices come from four open-source sources:
+
+| Voice | What it is | Source |
+|---|---|---|
+| Clean | a clean bass head | Guitarix tube stages + Bassman tone stack (`faust/amp_clean.dsp`) |
+| Vintage | a warm valve preamp | Guitarix tube stages + Ampeg VL-501 stack (`faust/amp_vintage.dsp`) |
+| **SVT** | the Ampeg SVT preamp, bright channel (61XX) | [GxSVT.lv2](https://github.com/brummer10/GxSVT.lv2), Hermann Meyer, GPL-3.0 — `src/dsp/gxsvt/`, verbatim |
+| **SansAmp** | the Tech 21 SansAmp Bass Driver DI v1 | [Bass21](https://github.com/jpcima/Bass21), Jean Pierre Cimalando & Julien Taverna — `faust/bass21.dsp`, verbatim (that file declares AGPL-3.0-or-later; combined under GPLv3 §13) |
+| **Glass** | a CMOS bass drive in the Microtubes manner (ours; no Darkglass schematic is public) | built from Darkglass's published description; CD4049 modelled from Köper & Holters, "Taming the Red Llama", DAFx-20 (CC BY 3.0) — `tools/gen_cmos.py` |
+| Sub | round and deep | Guitarix stages, low-passed |
+
+Guitarix: GPL-2.0-or-later, `src/dsp/gx/COPYING.guitarix`. Everything runs at
+twice the sample rate. (GxVBassPreAmp, a Vox Venue Bass model, was tried for
+Vintage and dropped: unstable above 48 kHz, and drifting on low notes below.)
 
 The cabinets are models, not recordings (`src/dsp/bass_cabs.h`): no freely
 licensed bass-cab IRs exist, and guitar cabinets lose the bottom octave. Each is
 built from bass speakers' published data — the box's low end (sealed 8x10,
 ported 4x10 and 1x15), the cone's break-up and roll-off, the box resonance.
 
-| Voice | | for |
-|---|---|---|
-| Clean | a modern clean head | funk, disco, slap, country |
-| Vintage | a flip-top valve amp | Motown, soul, reggae, jazz |
-| Rock | an all-valve rock stack | rock, punk, metal |
-| Grit | a tube-emulating drive | post-punk, goth, garage, new wave |
-| Glass | a Microtubes-style CMOS bass drive | metal, hardcore, modern rock |
-| Sub | round and deep | dub, hip-hop, house |
 
-Knobs: Voice, Gain (drive, not volume), Bass, Mid, Treble, **Blend**, **Comp**,
+Knobs: Voice, Gain (drive, not volume; on SansAmp its Drive, on SVT its Volume), Bass, Mid, Treble, **Blend**, **Comp**,
 Cab (DI, 8x10, 4x10, 1x15); Level in the list.
 
 - **Comp** — a compressor in front of the amp.

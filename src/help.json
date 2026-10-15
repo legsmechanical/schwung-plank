@@ -5,8 +5,7 @@
    "title": "Overview",
    "lines": [
     "A light bass amp",
-    "and cabinet, from",
-    "Guitarix models.",
+    "and cabinet.",
     "",
     "Voices are matched",
     "in loudness: change",
@@ -16,17 +15,19 @@
   {
    "title": "Voices",
    "lines": [
-    "Clean: a modern",
-    "clean head.",
-    "Vintage: a flip-top",
-    "style valve amp.",
-    "Rock: a valve rock",
-    "stack.",
-    "Grit: a tube drive.",
+    "Clean: a clean head.",
+    "Vintage: a warm",
+    "valve preamp.",
+    "SVT: an Ampeg SVT",
+    "preamp (GxSVT).",
+    "SansAmp: a Tech 21",
+    "Bass Driver DI",
+    "(Bass21). Mid is",
+    "its Presence.",
     "Glass: a CMOS bass",
-    "drive, in the",
+    "drive in the",
     "Microtubes manner.",
-    "Sub: round and deep."
+    "Sub: round, deep."
    ]
   },
   {

@@ -2,12 +2,12 @@
  * CHONK AMP — a light bass amp and speaker cabinet for Schwung / Move. An
  * audio_fx, built to sit behind CHONK (but any bass works).
  *
- * The amps are Guitarix's (https://guitarix.org; GPL-2.0-or-later): its
- * triode and 6V6 models (table lookups, src/dsp/gx/valve.h), its tone-stack
- * circuits, arranged as six bass amps in
- * src/dsp/faust/amp_*.dsp. Each is compiled to its own class by
- * scripts/gen_dsp.sh (generated/, never hand-edited), and only the one in
- * use runs — at TWICE the sample rate, between two half-band filters, so the
+ * Six voices: an Ampeg SVT preamp (GxSVT, svt_voice.h), a SansAmp Bass
+ * Driver (Bass21, faust/amp_sansamp.dsp), Glass (our CMOS drive,
+ * faust/amp_glass.dsp), and Clean, Vintage and Sub on Guitarix's tube and
+ * tone-stack models (https://guitarix.org; GPL-2.0-or-later). The Faust ones
+ * are compiled to their own classes by scripts/gen_dsp.sh (generated/, never
+ * hand-edited); only the voice in use runs — at TWICE the sample rate, between two half-band filters, so the
  * tubes alias less.
  *
  * What makes it a BASS amp, beyond the voicings:
