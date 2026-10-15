@@ -1,0 +1,74 @@
+{
+ "title": "CHONK AMP",
+ "children": [
+  {
+   "title": "Overview",
+   "lines": [
+    "A light bass amp",
+    "and cabinet.",
+    "",
+    "Voices are matched",
+    "in loudness: change",
+    "voice, not level."
+   ]
+  },
+  {
+   "title": "Voices",
+   "lines": [
+    "Clean: a clean head.",
+    "Vintage: a warm",
+    "valve preamp.",
+    "SVT: an Ampeg SVT",
+    "preamp (GxSVT).",
+    "SansAmp: a Tech 21",
+    "Bass Driver DI",
+    "(Bass21). Mid is",
+    "its Presence.",
+    "Glass: a CMOS bass",
+    "drive in the",
+    "Microtubes manner.",
+    "Sub: round, deep."
+   ]
+  },
+  {
+   "title": "Controls",
+   "lines": [
+    "Gain is drive, not",
+    "volume.",
+    "Bass, Mid, Treble:",
+    "the tone stack.",
+    "Blend: the lows",
+    "under 200 Hz go",
+    "clean (a DI) as you",
+    "turn it up. The",
+    "grit stays on top.",
+    "Comp: a compressor",
+    "in front.",
+    "Level is in the",
+    "list."
+   ]
+  },
+  {
+   "title": "Cabs",
+   "lines": [
+    "8x10, 4x10, 1x15:",
+    "bass cabinets built",
+    "from bass speakers'",
+    "data. They keep the",
+    "bottom octave.",
+    "The 15\" gives up",
+    "the top early.",
+    "DI: no cabinet."
+   ]
+  },
+  {
+   "title": "Presets",
+   "lines": [
+    "CHONK PLAYER's",
+    "presets set the amp",
+    "too, on the first",
+    "note you play."
+   ]
+  }
+ ]
+}
