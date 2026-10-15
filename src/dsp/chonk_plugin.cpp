@@ -107,6 +107,55 @@ static const host_api_v1_t *g_host = NULL;
 
 #define CHONK_MAX_HELD 32
 
+/* ---- Protocol: what CHONK PLAYER sends ahead of a note-on --------------- *
+ * Per-note (used up by the next note-on):
+ *   21 stroke    0 = alt pick decides, 1..63 down, 64..127 up
+ *   31 ghost     >=64: a dead note (full mute, quieter)
+ *  102 mute      0 = the Mute setting, else palm-mute depth 1..127
+ *   32 style     0 = the Style setting, 1 Finger, 2 Pick, 3 Slap
+ *   28 legato    0 pluck, 1..63 hammer-on, 64..127 slide from the note before
+ *   34 slide in  semitones below to pluck and slide up from (0 = none)
+ *   35 fall-off  >=64: drop away in pitch when the note is let go
+ * State:
+ *   30 string bend, 64 = none, +-63 = the Bend Range
+ * Feel (an override of the saved setting, never saved; turning the knob
+ * yourself takes it back; 119 clears them all):
+ *   20 pickup   105 tone   116 brightness   118 strike   117 thump
+ *  106 sustain  107 ring   109 glide time   22 mute (latched)   33 style
+ *   24 alt pick  25 pick depth  113 legato  111 glide   112 frets
+ * ------------------------------------------------------------------------- */
+#define CC_STROKE      21
+#define CC_MUTE        22
+#define CC_ALTPICK     24
+#define CC_PICK_DEPTH  25
+#define CC_LEGATO_NEXT 28
+#define CC_BEND        30
+#define CC_GHOST       31
+#define CC_STYLE_NEXT  32
+#define CC_STYLE       33
+#define CC_SLIDE_IN    34
+#define CC_FALL        35
+#define CC_PICKUP      20
+#define CC_NOTE_MUTE  102
+#define CC_TONE       105
+#define CC_SUSTAIN    106
+#define CC_RING       107
+#define CC_GLIDE_MS   109
+#define CC_GLIDE      111
+#define CC_FRETS      112
+#define CC_LEGATO     113
+#define CC_THUMP      117
+#define CC_BRIGHT     116
+#define CC_STRIKE     118
+#define CC_CLEAR      119
+
+#define kSlideMs         70     /* T60 of a slide between two notes            */
+#define kSlideInMs       60     /* ... of a slide in from below                */
+#define kSlideInDelayMs  12     /* the pluck sounds this long before it moves  */
+#define kFallMs         200     /* a fall-off lasts this long, then the gate   */
+#define kFallSpeed      0.70f   /* SlideDown: 48 x this st/s, so ~7 st in all  */
+#define kGhostVel       0.45f   /* a dead note is struck this much softer      */
+
 /* ======================================================================== *
  *  Parameter surface
  *
@@ -243,6 +292,25 @@ typedef struct {
     FAUSTFLOAT *zone_bass[CHONK_PARAM_COUNT];
     FAUSTFLOAT *zone_out[CHONK_PARAM_COUNT];
     float       value[CHONK_PARAM_COUNT];      /* display units */
+    /* Protocol overrides (CHONK PLAYER). Never saved; see eff(). */
+    float       ov[CHONK_PARAM_COUNT];
+    uint8_t     has_ov[CHONK_PARAM_COUNT];
+
+    /* Per-note protocol: consumed by the NEXT note-on, then reset. */
+    int     pn_stroke;      /* -1 = alt pick decides, 0 down, 1 up   */
+    float   pn_mute;        /* -1 = the Mute setting, else 0..1      */
+    int     pn_ghost;       /* a dead note                           */
+    int     pn_style;       /* -1 = the Style setting, else 1..3     */
+    int     pn_legato;      /* 0 pluck, 1 hammer, 2 slide            */
+    int     pn_slide_in;    /* semitones to slide in from, 0 = none  */
+    int     pn_fall;        /* fall off the note when it is released */
+    /* What the note now sounding was given, so the next note can undo it. */
+    int     note_mute, note_style, note_glide, note_fall;
+    int     slide_target;   /* slide-in: where the pitch is headed, or -1 */
+    int     slide_frames;   /* ... frames left before it sets off          */
+    int     fall_frames;    /* fall-off: frames left before the gate drops */
+    int     rearm;          /* the gate dropped since the last render      */
+    float   wheel, string_bend;   /* pitch wheel and protocol bend, -1..1  */
 
     /* voice inputs (bass.dsp) */
     FAUSTFLOAT *z_gate, *z_gain, *z_key, *z_freq, *z_trigger, *z_wake;
@@ -275,6 +343,12 @@ typedef struct {
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
+/* What a setting is right now: a protocol override if CHONK PLAYER set one,
+ * else the saved value. Every reader below goes through this; "state" alone
+ * reads value[], so an override is never saved into the slot. */
+static float eff(const chonk_t *inst, int i) { return inst->has_ov[i] ? inst->ov[i] : inst->value[i]; }
+
+
 static void write_zone(chonk_t *inst, int i, float display) {
     if (inst->zone_bass[i]) *inst->zone_bass[i] = (FAUSTFLOAT)display;
     if (inst->zone_out[i])  *inst->zone_out[i]  = (FAUSTFLOAT)display;
@@ -297,8 +371,10 @@ static void apply_artic(chonk_t *inst, int a) {
     const param_def_t *p = find_param(kArticKey[a]);
     if (!p) return;
     int idx = (int)(p - PARAMS);
-    int latched = (inst->value[idx] >= 0.5f);
+    int latched = (eff(inst, idx) >= 0.5f);
     int on = inst->artic_key[a] ? !latched : latched;
+    /* A per-note mute from the protocol holds the zone for its note. */
+    if (a == A_MUTE && inst->note_mute) return;
     write_zone(inst, idx, on ? 1.0f : 0.0f);
 }
 
@@ -308,18 +384,25 @@ static void apply_artic(chonk_t *inst, int a) {
 static void apply_style(chonk_t *inst) {
     const param_def_t *p = find_param("style");
     if (!p) return;
-    int latched = (int)inst->value[(int)(p - PARAMS)];
-    int eff = (inst->style_key >= 0) ? inst->style_key : latched;
+    int latched = (int)eff(inst, (int)(p - PARAMS));
+    int st_on = (inst->style_key >= 0) ? inst->style_key
+              : (inst->note_style > 0) ? inst->note_style : latched;
     for (int st = STYLE_FINGER; st <= STYLE_SLAP; st++)
-        if (inst->z_style[st]) *inst->z_style[st] = (st == eff) ? 1.0f : 0.0f;
+        if (inst->z_style[st]) *inst->z_style[st] = (st == st_on) ? 1.0f : 0.0f;
 }
 
-static void set_value(chonk_t *inst, int i, float display) {
+/* Pass a setting's current (effective) value on to what it drives. */
+static void apply_param(chonk_t *inst, int i) {
     const param_def_t *p = &PARAMS[i];
-    float v = clampf(display, p->min, p->max);
-    inst->value[i] = v;
+    float v = eff(inst, i);
     if (p->kind == K_HOST) return;
     if (p->kind == K_STYLE) { apply_style(inst); return; }
+    /* A protocol slide (slide-in, or a slide from the note before) holds Glide
+     * on, at its own time, for as long as its note sounds. */
+    if (inst->note_glide > 0) {
+        if (strcmp(p->key, "glide") == 0)    { write_zone(inst, i, 1.0f); return; }
+        if (strcmp(p->key, "glide_ms") == 0) { write_zone(inst, i, (float)inst->note_glide); return; }
+    }
     if (p->kind == K_TOGGLE) {
         /* The ones with a pad go through apply_artic, which folds the pad in. */
         for (int a = 0; a < A_COUNT; a++)
@@ -332,6 +415,34 @@ static void set_value(chonk_t *inst, int i, float display) {
         return;
     }
     write_zone(inst, i, v);
+}
+
+/* A saved setting. Changing it yourself takes it back from an override. */
+static void set_value(chonk_t *inst, int i, float display) {
+    const param_def_t *p = &PARAMS[i];
+    float v = clampf(display, p->min, p->max);
+    if (v != inst->value[i]) inst->has_ov[i] = 0;
+    inst->value[i] = v;
+    apply_param(inst, i);
+}
+
+static void set_override(chonk_t *inst, const char *key, float display) {
+    const param_def_t *p = find_param(key);
+    if (!p) return;
+    int i = (int)(p - PARAMS);
+    inst->ov[i] = clampf(display, p->min, p->max);
+    inst->has_ov[i] = 1;
+    apply_param(inst, i);
+}
+
+static void clear_overrides(chonk_t *inst) {
+    for (int i = 0; i < CHONK_PARAM_COUNT; i++)
+        if (inst->has_ov[i]) { inst->has_ov[i] = 0; apply_param(inst, i); }
+}
+
+static void apply_key(chonk_t *inst, const char *key) {
+    const param_def_t *p = find_param(key);
+    if (p) apply_param(inst, (int)(p - PARAMS));
 }
 
 /* ======================================================================== *
@@ -360,7 +471,7 @@ static void voice_note_change(chonk_t *inst, float note) {
 static int altpick_on(const chonk_t *inst) {
     const param_def_t *p = find_param("altpick");
     if (!p) return 0;
-    int latched = (inst->value[(int)(p - PARAMS)] >= 0.5f);
+    int latched = (eff(inst, (int)(p - PARAMS)) >= 0.5f);
     return inst->artic_key[A_ALTPICK] ? !latched : latched;
 }
 
@@ -379,13 +490,15 @@ static int altpick_on(const chonk_t *inst) {
 static void advance_pick(chonk_t *inst) {
     inst->idle_frames = 0;
     int up = altpick_on(inst) ? inst->next_up : 0;
+    /* CHONK PLAYER names the stroke itself; alternation carries on from it. */
+    if (inst->pn_stroke >= 0) up = inst->pn_stroke;
     if (inst->z_pick_up) *inst->z_pick_up = (FAUSTFLOAT)up;
-    inst->next_up = altpick_on(inst) ? !up : 0;
+    inst->next_up = (altpick_on(inst) || inst->pn_stroke >= 0) ? !up : 0;
 }
 
 static int retrig_on(const chonk_t *inst) {
     const param_def_t *p = find_param("retrig");
-    return p && inst->value[(int)(p - PARAMS)] >= 0.5f;
+    return p && eff(inst, (int)(p - PARAMS)) >= 0.5f;
 }
 
 static void voice_note_on(chonk_t *inst, float note, float velocity) {
@@ -408,7 +521,11 @@ static void voice_note_on(chonk_t *inst, float note, float velocity) {
      * rendered into the output like any other, unlike upstream's burn_sample
      * hack, which discards one.
      */
-    if (retrig_on(inst)) {
+    /* ⚠ A release and the next press inside ONE block are the same case: the
+     * DSP never sees the Trigger zone at 0, so without the forced edge a
+     * repeated note at the same velocity does not pluck. A sequenced line
+     * (CHONK PLAYER's root eighths) does exactly that on every note. */
+    if (retrig_on(inst) || inst->rearm) {
         if (inst->z_trigger) *inst->z_trigger = 0.0f;
         inst->pending_trigger = (float)velocity;
     } else {
@@ -426,6 +543,7 @@ static void voice_gate_off(chonk_t *inst) {
     if (inst->gate_count == 0) {
         if (inst->z_trigger) *inst->z_trigger = 0.0f;
         if (inst->z_gate) *inst->z_gate = 0.0f;
+        inst->rearm = 1;
     }
 }
 
@@ -457,12 +575,89 @@ static void mono_note_off(chonk_t *inst, uint8_t note) {
     inst->gate_count = 0;
     if (inst->held_count == 1) {
         inst->held_count = 0;
+        /* A fall-off keeps the gate up while the pitch drops away, and lets go
+         * when render_block's timer runs out. */
+        if (inst->note_fall) {
+            inst->note_fall = 0;
+            int sr = (g_host && g_host->sample_rate > 0) ? g_host->sample_rate : MOVE_SAMPLE_RATE;
+            inst->fall_frames = sr * kFallMs / 1000;
+            if (inst->z_slide_down) *inst->z_slide_down = kFallSpeed;
+            return;
+        }
         voice_gate_off(inst);
         return;
     }
     held_remove_at(inst, idx);
     if (was_top && inst->held_count > 0)
         voice_note_change(inst, (float)inst->held[inst->held_count - 1]);
+}
+
+/* ======================================================================== *
+ *  The protocol note-on (CHONK PLAYER)
+ *
+ *  Everything a bass player does to ONE note arrives as CCs just before its
+ *  note-on and is used up by it: which way the pick moves, how hard the palm
+ *  is on the string, whether it is a dead note, a hammer-on or a slide from the
+ *  note before, a slide in from below, a fall-off when it is let go. With no
+ *  CCs sent this is exactly mono_note_on — playing CHONK by hand is unchanged.
+ * ======================================================================== */
+static int clamp_note(int n) { return n < CHONK_MIN_NOTE ? CHONK_MIN_NOTE : (n > CHONK_MAX_NOTE ? CHONK_MAX_NOTE : n); }
+
+static void begin_note(chonk_t *inst, uint8_t note, float vel) {
+    int sr = (g_host && g_host->sample_rate > 0) ? g_host->sample_rate : MOVE_SAMPLE_RATE;
+    /* Legato only means something against a string that is still fretted —
+     * held, or let go earlier in this same block. */
+    int legato = (inst->held_count > 0 || inst->rearm) ? inst->pn_legato : 0;
+
+    /* A fall-off still running belongs to the note before; this one ends it. */
+    if (inst->fall_frames > 0) {
+        inst->fall_frames = 0;
+        if (inst->z_slide_down) *inst->z_slide_down = 0.0f;
+    }
+    inst->slide_target = -1;
+
+    /* Undo what the note before was given, then give this one its own. */
+    inst->note_mute = 0;
+    inst->note_style = inst->pn_style > 0 ? inst->pn_style : 0;
+    inst->note_glide = (legato == 2) ? kSlideMs : 0;
+    inst->note_fall = inst->pn_fall;
+    if (inst->pn_ghost || inst->pn_mute >= 0) {
+        apply_artic(inst, A_MUTE);                   /* release any old hold first */
+        inst->note_mute = 1;
+        const param_def_t *p = find_param("mute");
+        write_zone(inst, (int)(p - PARAMS), inst->pn_ghost ? 1.0f : inst->pn_mute);
+    } else {
+        apply_artic(inst, A_MUTE);
+    }
+    apply_style(inst);
+    apply_key(inst, "glide");
+    apply_key(inst, "glide_ms");
+    if (inst->pn_ghost) vel *= kGhostVel;
+
+    if (legato) {
+        /* Hammer-on or slide: the fretting hand moves, the picking hand does
+         * nothing. No trigger — the string carries on from the energy it has. */
+        int idx = held_index(inst, note);
+        if (idx >= 0) held_remove_at(inst, idx);
+        if (inst->held_count < CHONK_MAX_HELD) inst->held[inst->held_count++] = note;
+        inst->gate_count++;
+        if (inst->z_gate) *inst->z_gate = 1.0f;
+        voice_note_change(inst, (float)note);
+    } else if (inst->pn_slide_in) {
+        /* Pluck below (or above) and travel in: the stack holds the real note,
+         * the string starts somewhere else, render_block sets it moving. */
+        int idx = held_index(inst, note);
+        if (idx >= 0) held_remove_at(inst, idx);
+        if (inst->held_count < CHONK_MAX_HELD) inst->held[inst->held_count++] = note;
+        voice_note_on(inst, (float)clamp_note((int)note - inst->pn_slide_in), vel);
+        inst->slide_target = note;
+        inst->slide_frames = sr * kSlideInDelayMs / 1000;
+    } else {
+        mono_note_on(inst, note, vel);
+    }
+
+    inst->pn_stroke = -1; inst->pn_mute = -1.0f; inst->pn_ghost = 0;
+    inst->pn_style = -1; inst->pn_legato = 0; inst->pn_slide_in = 0; inst->pn_fall = 0;
 }
 
 static void all_notes_off(chonk_t *inst) {
@@ -479,7 +674,14 @@ static void all_notes_off(chonk_t *inst) {
     if (inst->z_let_ring) *inst->z_let_ring = 0.0f;
     for (int a = 0; a < A_COUNT; a++) { inst->artic_key[a] = 0; apply_artic(inst, a); }
     inst->style_key = -1;
+    inst->note_mute = 0; inst->note_style = 0; inst->note_glide = 0; inst->note_fall = 0;
+    inst->slide_target = -1; inst->fall_frames = 0;
+    inst->pn_stroke = -1; inst->pn_mute = -1.0f; inst->pn_ghost = 0;
+    inst->pn_style = -1; inst->pn_legato = 0; inst->pn_slide_in = 0; inst->pn_fall = 0;
+    apply_artic(inst, A_MUTE);
     apply_style(inst);
+    apply_key(inst, "glide");
+    apply_key(inst, "glide_ms");
 }
 
 /* ======================================================================== *
@@ -671,6 +873,12 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
     inst->pending_trigger = -1.0f;
     inst->next_up = 0;
     inst->idle_frames = 0;
+    memset(inst->has_ov, 0, sizeof(inst->has_ov));
+    inst->pn_stroke = -1; inst->pn_mute = -1.0f; inst->pn_ghost = 0;
+    inst->pn_style = -1; inst->pn_legato = 0; inst->pn_slide_in = 0; inst->pn_fall = 0;
+    inst->note_mute = 0; inst->note_style = 0; inst->note_glide = 0; inst->note_fall = 0;
+    inst->slide_target = -1; inst->slide_frames = 0; inst->fall_frames = 0;
+    inst->rearm = 0; inst->wheel = 0.0f; inst->string_bend = 0.0f;
     if (module_dir) strncpy(inst->module_dir, module_dir, sizeof(inst->module_dir) - 1);
 
     int sr = (g_host && g_host->sample_rate > 0) ? g_host->sample_rate : MOVE_SAMPLE_RATE;
@@ -692,6 +900,67 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
 static void v2_destroy_instance(void *instance) {
     chonk_t *inst = (chonk_t *)instance;
     if (inst) delete inst;
+}
+
+static void apply_bend(chonk_t *inst) {
+    float b = clampf(inst->wheel + inst->string_bend, -1.0f, 1.0f);
+    if (inst->z_pitchwheel) *inst->z_pitchwheel = (FAUSTFLOAT)b;
+}
+
+/* Slide-in and fall-off run on the clock, a few ms at a time. */
+static void protocol_timers(chonk_t *inst, int frames) {
+    if (inst->slide_target >= 0) {
+        inst->slide_frames -= frames;
+        if (inst->slide_frames <= 0) {
+            inst->note_glide = kSlideInMs;
+            apply_key(inst, "glide");
+            apply_key(inst, "glide_ms");
+            voice_note_change(inst, (float)inst->slide_target);
+            inst->slide_target = -1;
+        }
+    }
+    if (inst->fall_frames > 0) {
+        inst->fall_frames -= frames;
+        if (inst->fall_frames <= 0) {
+            inst->fall_frames = 0;
+            if (inst->z_slide_down) *inst->z_slide_down = 0.0f;
+            if (inst->held_count == 0) { inst->gate_count = 0; voice_gate_off(inst); }
+        }
+    }
+}
+
+static void protocol_cc(chonk_t *inst, int cc, int v) {
+    float f = (float)v / 127.0f;
+    int hi = v >= 64;
+    switch (cc) {
+        /* per note */
+        case CC_STROKE:      inst->pn_stroke = v == 0 ? -1 : hi; break;
+        case CC_GHOST:       inst->pn_ghost = hi; break;
+        case CC_NOTE_MUTE:   inst->pn_mute = v == 0 ? -1.0f : f; break;
+        case CC_STYLE_NEXT:  inst->pn_style = (v >= 1 && v <= 3) ? v : -1; break;
+        case CC_LEGATO_NEXT: inst->pn_legato = v == 0 ? 0 : (hi ? 2 : 1); break;
+        case CC_SLIDE_IN:    inst->pn_slide_in = v > 24 ? 24 : v; break;
+        case CC_FALL:        inst->pn_fall = hi; break;
+        case CC_BEND:        inst->string_bend = ((float)v - 64.0f) / 63.0f; apply_bend(inst); break;
+        /* feel */
+        case CC_PICKUP:      set_override(inst, "pickup", f * 100.0f); break;
+        case CC_TONE:        set_override(inst, "tone", f * 100.0f); break;
+        case CC_BRIGHT:      set_override(inst, "bright", f * 100.0f); break;
+        case CC_STRIKE:      set_override(inst, "strike", f * 100.0f); break;
+        case CC_THUMP:       set_override(inst, "thump", f * 100.0f); break;
+        case CC_SUSTAIN:     set_override(inst, "sustain", f * 100.0f); break;
+        case CC_RING:        set_override(inst, "ring", f * 100.0f); break;
+        case CC_GLIDE_MS:    set_override(inst, "glide_ms", f * 500.0f); break;
+        case CC_MUTE:        set_override(inst, "mute", hi); break;
+        case CC_STYLE:       set_override(inst, "style", (float)(v > 3 ? 3 : v)); break;
+        case CC_ALTPICK:     set_override(inst, "altpick", hi); break;
+        case CC_PICK_DEPTH:  set_override(inst, "depth", f * 200.0f); break;
+        case CC_LEGATO:      set_override(inst, "legato", hi); break;
+        case CC_GLIDE:       set_override(inst, "glide", hi); break;
+        case CC_FRETS:       set_override(inst, "frets", hi); break;
+        case CC_CLEAR:       clear_overrides(inst); break;
+        default: break;
+    }
 }
 
 static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) {
@@ -722,9 +991,9 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
                         if (inst->z_slide_down) *inst->z_slide_down = 0.0f;
                     }
                     const param_def_t *sp = find_param("sens");
-                    float sens = sp ? inst->value[(int)(sp - PARAMS)] * 0.01f : 1.0f;
+                    float sens = sp ? eff(inst, (int)(sp - PARAMS)) * 0.01f : 1.0f;
                     vel = vel * sens + (1.0f - sens) * (80.0f / 127.0f);
-                    mono_note_on(inst, (uint8_t)note, vel);
+                    begin_note(inst, (uint8_t)note, vel);
                 } else {
                     if (inst->sustain_pedal) {
                         if (inst->sustained_count < CHONK_MAX_HELD)
@@ -732,8 +1001,11 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
                         break;
                     }
                     mono_note_off(inst, (uint8_t)note);
-                    if (inst->z_slide_up) *inst->z_slide_up = 0.0f;
-                    if (inst->z_slide_down) *inst->z_slide_down = 0.0f;
+                    /* ... unless that release just started a fall-off. */
+                    if (inst->fall_frames <= 0) {
+                        if (inst->z_slide_up) *inst->z_slide_up = 0.0f;
+                        if (inst->z_slide_down) *inst->z_slide_down = 0.0f;
+                    }
                 }
                 break;
             }
@@ -789,7 +1061,8 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
         case 0xE0: {
             if (len < 3) break;
             int bend = ((int)d2 << 7 | d1) - 8192;
-            if (inst->z_pitchwheel) *inst->z_pitchwheel = (FAUSTFLOAT)(bend / 8192.0f);
+            inst->wheel = bend / 8192.0f;
+            apply_bend(inst);
             break;
         }
         case 0xB0: {
@@ -818,7 +1091,9 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
                 case 120: case 123:
                     all_notes_off(inst);
                     break;
-                default: break;
+                default:
+                    protocol_cc(inst, d1, d2);
+                    break;
             }
             break;
         }
@@ -883,9 +1158,12 @@ static int v2_get_param(void *instance, const char *key, char *buf, int buf_len)
     const param_def_t *p = find_param(key);
     if (!p) return -1;   /* NEGATIVE for an unknown key: 0 would claim the value is "" */
     int i = (int)(p - PARAMS);
-    if (p->kind == K_TOGGLE) return snprintf(buf, buf_len, "%d", inst->value[i] >= 0.5f ? 1 : 0);
-    if (p->kind == K_STYLE)  return snprintf(buf, buf_len, "%d", (int)inst->value[i]);
-    return snprintf(buf, buf_len, "%.3f", inst->value[i]);
+    /* What CHONK is playing with: an override if CHONK PLAYER set one, else the
+     * saved value. "state" saves only the saved value. */
+    float v = eff(inst, i);
+    if (p->kind == K_TOGGLE) return snprintf(buf, buf_len, "%d", v >= 0.5f ? 1 : 0);
+    if (p->kind == K_STYLE)  return snprintf(buf, buf_len, "%d", (int)v);
+    return snprintf(buf, buf_len, "%.3f", v);
 }
 
 static int v2_get_error(void *instance, char *buf, int buf_len) {
@@ -947,6 +1225,8 @@ static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
             out_lr[(done + i) * 2 + 1] = (int16_t)lrintf(r * 32767.0f);
         }
         done += n;
+        inst->rearm = 0;
+        protocol_timers(inst, n);
 
         if (inst->pending_trigger >= 0.0f) {
             if (inst->z_trigger) *inst->z_trigger = (FAUSTFLOAT)inst->pending_trigger;

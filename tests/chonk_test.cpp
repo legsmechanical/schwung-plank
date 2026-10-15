@@ -57,6 +57,166 @@ static std::string get(plugin_api_v2_t *api, void *inst, const char *key) {
     return std::string(buf);
 }
 
+
+/* ---- protocol helpers ---- */
+static void cc(plugin_api_v2_t *api, void *inst, int num, int val) {
+    uint8_t msg[3] = {0xB0, (uint8_t)num, (uint8_t)val};
+    api->on_midi(inst, msg, 3, 0);
+}
+
+static std::vector<float> render(plugin_api_v2_t *api, void *inst, int ms) {
+    const int frames = 128;
+    int blocks = (MOVE_SAMPLE_RATE * ms / 1000) / frames;
+    std::vector<float> out;
+    int16_t buf[frames * 2];
+    for (int b = 0; b < blocks; b++) {
+        api->render_block(inst, buf, frames);
+        for (int i = 0; i < frames; i++) out.push_back(buf[i * 2] / 32768.0f);
+    }
+    return out;
+}
+
+static float peak_of(const std::vector<float> &x, size_t a, size_t b) {
+    float p = 0; if (b > x.size()) b = x.size();
+    for (size_t i = a; i < b; i++) if (fabsf(x[i]) > p) p = fabsf(x[i]);
+    return p;
+}
+
+/* Fundamental by autocorrelation over [a, a+n), searching 25..400 Hz. */
+static float pitch_hz(const std::vector<float> &x, size_t a, size_t n) {
+    if (a + n + 2000 > x.size()) return 0;
+    int lo = MOVE_SAMPLE_RATE / 400, hi = MOVE_SAMPLE_RATE / 25;
+    double e0 = 0; for (size_t i = 0; i < n; i++) e0 += x[a + i] * x[a + i];
+    if (e0 <= 0) return 0;
+    int best = 0; double bestv = -1;
+    for (int lag = lo; lag <= hi; lag++) {
+        double c = 0;
+        for (size_t i = 0; i < n; i++) c += x[a + i] * x[a + i + lag];
+        if (c > bestv * 1.02) { bestv = c; best = lag; }
+    }
+    return best ? (float)MOVE_SAMPLE_RATE / best : 0;
+}
+
+static float semis(float hz, float ref) { return 12.0f * log2f(hz / ref); }
+
+static void protocol_tests(plugin_api_v2_t *api) {
+    printf("\n-- protocol (CHONK PLAYER) --\n");
+    void *inst = api->create_instance(NULL, NULL);
+    const int B = 128;
+    int16_t buf[B * 2];
+
+    /* Reference pitch of the test note. */
+    note_on(api, inst, 60, 100);
+    std::vector<float> ref = render(api, inst, 400);
+    float f60 = pitch_hz(ref, 4000, 4096);
+    note_off(api, inst, 60);
+    render(api, inst, 1500);
+    printf("        note 60 measures %.1f Hz\n", f60);
+    ok(f60 > 20, "the reference note has a pitch");
+
+    /* 1. A release and a press of the SAME note in one block still pluck. */
+    note_on(api, inst, 60, 100);
+    render(api, inst, 250);
+    note_off(api, inst, 60); note_on(api, inst, 60, 100);   /* same block */
+    std::vector<float> rp = render(api, inst, 250);
+    float after = peak_of(rp, 0, 2400);
+    note_off(api, inst, 60); render(api, inst, 1500);
+    note_on(api, inst, 60, 100);
+    float fresh = peak_of(render(api, inst, 60), 0, 2400);
+    note_off(api, inst, 60); render(api, inst, 1500);
+    printf("        same-block repeat %.3f vs fresh %.3f\n", after, fresh);
+    ok(after > fresh * 0.6f, "a same-block release+press re-plucks");
+
+    /* 2. A ghost note is much quieter than the same note played. */
+    cc(api, inst, CC_GHOST, 127);
+    note_on(api, inst, 60, 100);
+    float ghost = peak_of(render(api, inst, 200), 0, 9600);
+    note_off(api, inst, 60); render(api, inst, 1500);
+    printf("        ghost %.3f vs fresh %.3f\n", ghost, fresh);
+    ok(ghost < fresh * 0.6f && ghost > 0.002f, "a ghost note is a quiet dead note");
+    note_on(api, inst, 60, 100);
+    float next = peak_of(render(api, inst, 60), 0, 2400);
+    note_off(api, inst, 60); render(api, inst, 1500);
+    ok(next > fresh * 0.8f, "... and only the one note: the next is open");
+
+    /* 3. A hammer-on changes pitch without a new pluck. */
+    note_on(api, inst, 60, 100);
+    std::vector<float> pre = render(api, inst, 300);
+    float ring = peak_of(pre, pre.size() - 2400, pre.size());
+    cc(api, inst, CC_LEGATO_NEXT, 1);
+    note_on(api, inst, 62, 100); note_off(api, inst, 60);
+    std::vector<float> hm = render(api, inst, 400);
+    printf("        hammer peak %.3f vs ringing %.3f\n", peak_of(hm, 0, 2400), ring);
+    float fh = pitch_hz(hm, 4000, 4096);
+    printf("        hammer lands %.2f st up\n", semis(fh, f60));
+    ok(fabsf(semis(fh, f60) - 2.0f) < 0.4f, "a hammer-on lands on the new note");
+    ok(peak_of(hm, 0, 2400) < ring * 1.3f, "... without the attack of a pluck");
+    note_off(api, inst, 62); render(api, inst, 1500);
+
+    /* 4. A slide in from 5 below starts low and arrives. */
+    cc(api, inst, CC_SLIDE_IN, 5);
+    note_on(api, inst, 60, 100);
+    std::vector<float> si = render(api, inst, 600);
+    float fs0 = pitch_hz(si, 0, 480);           /* the first 10 ms */
+    float fs1 = pitch_hz(si, 14400, 4096);      /* after 300 ms */
+    printf("        slide-in starts %.2f st, ends %.2f st\n", semis(fs0, f60), semis(fs1, f60));
+    ok(semis(fs0, f60) < -3.0f, "a slide-in starts below the note");
+    ok(fabsf(semis(fs1, f60)) < 0.4f, "... and arrives on it");
+    note_off(api, inst, 60); render(api, inst, 1500);
+
+    /* 5. A fall-off drops away after release, then goes quiet. */
+    cc(api, inst, CC_FALL, 127);
+    note_on(api, inst, 60, 100);
+    render(api, inst, 300);
+    note_off(api, inst, 60);
+    std::vector<float> fo = render(api, inst, 600);
+    float ff = pitch_hz(fo, 4800, 2048);
+    printf("        fall-off at 100 ms: %.2f st\n", semis(ff, f60));
+    ok(semis(ff, f60) < -2.0f, "a fall-off drops in pitch after release");
+    note_on(api, inst, 60, 100);   /* and the next note is not falling */
+    std::vector<float> nx = render(api, inst, 400);
+    ok(fabsf(semis(pitch_hz(nx, 4000, 4096), f60)) < 0.4f, "... and the next note is in tune");
+    note_off(api, inst, 60); render(api, inst, 1500);
+
+    /* 6. An override is played, read back, and never saved. */
+    std::string tone0 = get(api, inst, "tone");
+    cc(api, inst, CC_TONE, 127);
+    ok(get(api, inst, "tone") == "100.000", "get_param shows the override");
+    std::string st = get(api, inst, "state");
+    { size_t k = st.find("\"tone\""); printf("        state: %s\n", st.substr(k, 20).c_str()); }
+    ok(st.find("\"tone\":" + tone0.substr(0, tone0.size() - 3) ) != std::string::npos, "state keeps the saved value");
+    api->set_param(inst, "tone", "30");
+    ok(get(api, inst, "tone") == "30.000", "turning the knob takes it back");
+    cc(api, inst, CC_SUSTAIN, 0);
+    cc(api, inst, CC_CLEAR, 127);
+    ok(get(api, inst, "sustain") == "100.000", "119 clears every override");
+
+    /* 7. Stroke direction changes the waveform. */
+    cc(api, inst, CC_STROKE, 1);
+    note_on(api, inst, 60, 100);
+    std::vector<float> dn = render(api, inst, 50);
+    note_off(api, inst, 60); render(api, inst, 1500);
+    cc(api, inst, CC_STROKE, 127);
+    note_on(api, inst, 60, 100);
+    std::vector<float> up = render(api, inst, 50);
+    note_off(api, inst, 60); render(api, inst, 1500);
+    double d = 0; for (size_t i = 0; i < dn.size(); i++) d += fabs(dn[i] - up[i]);
+    ok(d / dn.size() > 0.002, "an upstroke is not a downstroke");
+
+    /* 8. With no protocol at all, hand playing is unchanged: two overlapping
+     * notes at one velocity do not re-pluck (upstream's legato roll). */
+    note_on(api, inst, 60, 100);
+    std::vector<float> pr = render(api, inst, 300);
+    float ring2 = peak_of(pr, pr.size() - 2400, pr.size());
+    note_on(api, inst, 62, 100);
+    std::vector<float> roll = render(api, inst, 60);
+    printf("        roll peak %.3f vs ringing %.3f\n", peak_of(roll, 0, 2400), ring2);
+    ok(peak_of(roll, 0, 2400) < ring2 * 1.3f, "an overlapping roll still does not re-pluck");
+    note_off(api, inst, 62); note_off(api, inst, 60);
+    (void)buf;
+    api->destroy_instance(inst);
+}
+
 int main(void) {
     plugin_api_v2_t *api = move_plugin_init_v2(NULL);
     ok(api != NULL && api->api_version == 2, "plugin exports api v2");
@@ -597,6 +757,7 @@ int main(void) {
      * it failed the moment the pages were reorganised, for no defect. */
 
     api->destroy_instance(inst);
+    protocol_tests(api);
 
     printf("\n%d checks, %d failed\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
