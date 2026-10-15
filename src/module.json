@@ -3,7 +3,7 @@
   "name": "CHONK AMP",
   "abbrev": "CAMP",
   "version": "0.1.0",
-  "description": "A light bass amp and cabinet built from Guitarix's tube, tone-stack and cabinet models: Clean, Vintage (flip-top), Rock (valve stack), Grit (tube drive), Fuzz and Sub, with a compressor in front and Blend, which keeps the lows clean under a driven voice.",
+  "description": "A light bass amp: Clean, Vintage, Rock and Grit on Guitarix's tube and tone-stack models, Glass (a Microtubes-style CMOS bass drive) and Sub; bass cabinets (8x10, 4x10, 1x15) modelled from bass speakers' data; a compressor in front and Blend, which keeps the lows clean under a driven voice.",
   "author": "legsmechanical",
   "license": "GPL-3.0-or-later",
   "dsp": "chonk-amp.so",
@@ -22,7 +22,7 @@
           "Vintage",
           "Rock",
           "Grit",
-          "Fuzz",
+          "Glass",
           "Sub"
         ],
         "default": "Rock"
@@ -93,12 +93,11 @@
         "type": "enum",
         "options": [
           "DI",
+          "8x10",
           "4x10",
-          "2x10",
-          "1x15",
-          "Bassman"
+          "1x15"
         ],
-        "default": "4x10"
+        "default": "8x10"
       },
       {
         "key": "level",
@@ -126,7 +125,7 @@
                 "Vintage",
                 "Rock",
                 "Grit",
-                "Fuzz",
+                "Glass",
                 "Sub"
               ],
               "default": "Rock"
@@ -197,12 +196,11 @@
               "type": "enum",
               "options": [
                 "DI",
+                "8x10",
                 "4x10",
-                "2x10",
-                "1x15",
-                "Bassman"
+                "1x15"
               ],
-              "default": "4x10"
+              "default": "8x10"
             },
             {
               "key": "level",

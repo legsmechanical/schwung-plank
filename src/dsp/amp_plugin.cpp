@@ -4,7 +4,7 @@
  *
  * The amps are Guitarix's (https://guitarix.org; GPL-2.0-or-later): its
  * triode and 6V6 models (table lookups, src/dsp/gx/valve.h), its tone-stack
- * circuits and its cabinet impulse responses, arranged as six bass amps in
+ * circuits, arranged as six bass amps in
  * src/dsp/faust/amp_*.dsp. Each is compiled to its own class by
  * scripts/gen_dsp.sh (generated/, never hand-edited), and only the one in
  * use runs — at TWICE the sample rate, between two half-band filters, so the
@@ -41,7 +41,7 @@
 #include "generated/dsp_amp_grit.hpp"
 #include "generated/dsp_amp_glass.hpp"
 #include "generated/dsp_amp_sub.hpp"
-#include "gx/cab_irs.h"
+#include "bass_cabs.h"
 /* The host headers are C11; its layout checks are static_assert in C++. */
 #define _Static_assert static_assert
 #include "audio_fx_api_v2.h"
@@ -64,15 +64,17 @@
 static const char *kVoiceOpts[] = {"Clean", "Vintage", "Rock", "Grit", "Glass", "Sub"};
 #define N_VOICES 6
 /* DI is no cabinet: the amp straight into the desk. */
-static const char *kCabOpts[] = {"DI", "4x10", "2x10", "1x15", "Bassman"};
-#define N_CABS 5
+/* The cabinets are models built from bass speakers' published data
+ * (bass_cabs.h): Guitarix's are guitar cabinets, gone below 80 Hz. */
+static const char *kCabOpts[] = {"DI", "8x10", "4x10", "1x15"};
+#define N_CABS 4
 #define CAB_NONE 0
 
 /* Each voice's output trim, so that switching voice at the same Gain is a
  * change of character, not of loudness: measured with tests/amp_test's CHONK
  * line at Gain 50, the 4x10, flat EQ, Blend 0, Comp 0, to about -18 dBFS RMS
  * (scripts/test.sh calibrate). */
-static const float kVoiceTrimDb[N_VOICES] = {12.5f, -2.8f, -7.5f, -15.5f, -10.5f, 13.0f};
+static const float kVoiceTrimDb[N_VOICES] = {12.9f, -2.5f, -7.8f, -16.2f, -10.0f, 14.3f};
 
 enum Kind { K_ENUM, K_NUM };
 typedef struct {
@@ -88,7 +90,7 @@ static const param_def_t PARAMS[] = {
     {"treble",   "Treble",   ".amp.tonestack.Treble", K_NUM,    0, 100,  50, "%"},
     {"blend",    "Blend",    NULL,                    K_NUM,    0, 100,  50, "%"},
     {"comp",     "Comp",     NULL,                    K_NUM,    0, 100,  30, "%"},
-    {"cab",      "Cab",      NULL,                    K_ENUM,   0,   4,   1, NULL},
+    {"cab",      "Cab",      NULL,                    K_ENUM,   0,   3,   1, NULL},
     {"level",    "Level",    NULL,       K_NUM,  -24,  12,   0, "dB"},
 };
 #define N_PARAMS ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
@@ -145,7 +147,6 @@ static dsp *new_voice(int v) {
     }
 }
 
-#define CAB_MAX   1024                /* taps; the longest IR is 919 */
 #define FADE      352                 /* a voice change crossfades over 8 ms */
 
 typedef struct {
@@ -165,10 +166,11 @@ typedef struct {
     /* Comp: a feed-forward compressor in front of the amp */
     float       env;                  /* the level it follows, as power */
     float       comp_g;               /* the gain it applies now */
-    int         cab;                  /* index into kCabIRs, or -1 for none */
-    float       cab_rev[CAB_MAX];     /* the IR, reversed: a forward dot product */
-    int         cab_len;
-    float       cab_hist[2 * CAB_MAX]; int cab_pos;   /* doubled ring: a contiguous window */
+    int         cab;                  /* index into kBassCabs, or -1 for none (DI) */
+    bq_coef_t   cab_c[CAB_MAX_BQ];    /* its biquads ... */
+    double      cab_z[CAB_MAX_BQ][2]; /* ... their states (double: a 40 Hz high-pass at 44.1k) */
+    int         cab_n;
+    float       cab_g;                /* its level match */
     float       out_g;                /* the output gain, approached across a block */
     int         quiet;                /* blocks of silence in and out: stop computing */
     int         live;                 /* has played audio: a voice change crossfades */
@@ -181,12 +183,13 @@ static float val(const amp_t *a, const char *key);
 
 static void choose_cab(amp_t *a) {
     int c = (int)val(a, "cab");
-    int ir = c == CAB_NONE ? -1 : c - 1;
-    if (ir == a->cab) return;
-    a->cab = ir;
-    a->cab_len = ir < 0 ? 0 : kCabIRs[ir].len;
-    for (int k = 0; k < a->cab_len; k++) a->cab_rev[k] = kCabIRs[ir].ir[a->cab_len - 1 - k];
-    memset(a->cab_hist, 0, sizeof a->cab_hist); a->cab_pos = 0;
+    int m = c == CAB_NONE ? -1 : c - 1;
+    if (m == a->cab) return;
+    a->cab = m;
+    a->cab_n = m < 0 ? 0 : kBassCabs[m].n;
+    for (int k = 0; k < a->cab_n; k++) a->cab_c[k] = bq_make(&kBassCabs[m].s[k], AMP_SR);
+    a->cab_g = m < 0 ? 1.0f : (float)cab_norm(a->cab_c, a->cab_n, AMP_SR);
+    memset(a->cab_z, 0, sizeof a->cab_z);
 }
 
 /* Blend's crossover: Linkwitz-Riley at 200 Hz (two Butterworth sections
@@ -220,7 +223,7 @@ static inline float biquad(const bq_t *q, float *z, float x) {
 typedef struct { float sign; int delay; float fc[3]; } phase_fit_t;
 #include "phase_fit.h"
 
-static const float kDiMatchDb[N_VOICES] = {7.5f, 7.6f, 7.1f, 6.4f, 7.3f, 7.4f};
+static const float kDiMatchDb[N_VOICES] = {6.5f, 6.7f, 5.6f, 4.8f, 6.5f, 7.2f};
 
 static void set_value(amp_t *a, int i, float v) {
     const param_def_t *p = &PARAMS[i];
@@ -401,13 +404,15 @@ static void amp_process(void *inst, int16_t *audio, int frames) {
             float v = y[i];
             /* the cabinet */
             if (a->cab >= 0) {
-                const int L = a->cab_len;
-                a->cab_hist[a->cab_pos] = a->cab_hist[a->cab_pos + L] = v;
-                const float *w = &a->cab_hist[a->cab_pos + 1];         /* oldest .. newest */
-                float acc = 0.0f;
-                for (int k = 0; k < L; k++) acc += a->cab_rev[k] * w[k];
-                if (++a->cab_pos == L) a->cab_pos = 0;
-                v = acc;
+                double u = v;
+                for (int k = 0; k < a->cab_n; k++) {          /* transposed direct form II */
+                    const bq_coef_t *c = &a->cab_c[k]; double *z = a->cab_z[k];
+                    double o = c->b0 * u + z[0];
+                    z[0] = c->b1 * u - c->a1 * o + z[1];
+                    z[1] = c->b2 * u - c->a2 * o;
+                    u = o;
+                }
+                v = (float)u * a->cab_g;
             }
             /* Blend: the amp's lows crossfade to the DI's; its highs stay */
             v *= g;

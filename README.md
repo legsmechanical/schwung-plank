@@ -4,10 +4,17 @@ A light bass amp and speaker cabinet for Schwung / Move, as an audio effect.
 Built to sit behind [CHONK](https://github.com/legsmechanical/schwung-chonk)
 and CHONK PLAYER; any bass works.
 
-The amps are [Guitarix](https://guitarix.org)'s tube stages, tone stacks and
-cabinet impulse responses (GPL-2.0-or-later; see `src/dsp/gx/COPYING.guitarix`),
-arranged as six bass voices in `src/dsp/faust/amp_*.dsp` and run at twice the
-sample rate.
+The amps are [Guitarix](https://guitarix.org)'s tube stages and tone stacks
+(GPL-2.0-or-later; see `src/dsp/gx/COPYING.guitarix`), arranged as six bass
+voices in `src/dsp/faust/amp_*.dsp` and run at twice the sample rate. Glass is
+our own: a CMOS bass drive in the manner of a Darkglass Microtubes, its CD4049
+inverter modelled from Köper & Holters' measured MOSFET model ("Taming the Red
+Llama", DAFx-20, CC BY 3.0; `tools/gen_cmos.py`).
+
+The cabinets are models, not recordings (`src/dsp/bass_cabs.h`): no freely
+licensed bass-cab IRs exist, and guitar cabinets lose the bottom octave. Each is
+built from bass speakers' published data — the box's low end (sealed 8x10,
+ported 4x10 and 1x15), the cone's break-up and roll-off, the box resonance.
 
 | Voice | | for |
 |---|---|---|
@@ -15,11 +22,11 @@ sample rate.
 | Vintage | a flip-top valve amp | Motown, soul, reggae, jazz |
 | Rock | an all-valve rock stack | rock, punk, metal |
 | Grit | a tube-emulating drive | post-punk, goth, garage, new wave |
-| Fuzz | fuzz over clean lows | hardcore, doom, thrash |
+| Glass | a Microtubes-style CMOS bass drive | metal, hardcore, modern rock |
 | Sub | round and deep | dub, hip-hop, house |
 
 Knobs: Voice, Gain (drive, not volume), Bass, Mid, Treble, **Blend**, **Comp**,
-Cab (DI, 4x10, 2x10, 1x15, Bassman); Level in the list.
+Cab (DI, 8x10, 4x10, 1x15); Level in the list.
 
 - **Comp** — a compressor in front of the amp.
 - **Blend** — a 200 Hz crossover: below it the amp's lows crossfade to a clean

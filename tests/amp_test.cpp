@@ -125,10 +125,25 @@ int main(int argc, char **argv) {
         char w[128]; snprintf(w, sizeof w, "%s: Blend crossfades the lows (%.1f / %.1f / %.1f dB), never a hole, top steady", voices[v], l[0], l[1], l[2]);
         check(l[1] > fmin(l[0], l[2]) - 2.0 && fabs(l[2] - l[0]) < 6.0 && fabs(t[2] - t[0]) < 0.5 && fabs(t[1] - t[0]) < 0.5, w);
     }
-    { fresh(); api->set_param(inst, "cab", "2x10"); api->set_param(inst, "blend", "0"); auto a = run(chord(2.0));
-      fresh(); api->set_param(inst, "cab", "2x10"); api->set_param(inst, "blend", "100"); auto b = run(chord(2.0));
-      char w[96]; snprintf(w, sizeof w, "Blend gives a 2x10 its bottom octave back (%+.1f dB at 35-70 Hz)", band_db(b, 35, 70) - band_db(a, 35, 70));
-      check(band_db(b, 35, 70) - band_db(a, 35, 70) > 6, w); }
+    /* The cabinets are bass cabinets: each keeps the bottom octave (a
+     * guitar cabinet's IR lost 18-23 dB at 40-60 Hz), and a 15" gives up the
+     * top long before a 10" does. Measured on sines through Clean. */
+    {
+        auto sine_db = [&](const char *cab, double hz) {
+            base("Clean"); api->set_param(inst, "cab", cab); api->set_param(inst, "gain", "20");
+            std::vector<int16_t> x(2 * 44100); for (size_t i = 0; i < x.size() / 2; i++) x[2 * i] = x[2 * i + 1] = (int16_t)(0.05 * 32767 * sin(2 * M_PI * hz * i / 44100));
+            auto y = run(x); return band_db(y, hz * 0.9, hz * 1.1); };
+        const char *cabs[3] = {"8x10", "4x10", "1x15"};
+        double top[3];
+        for (int c = 0; c < 3; c++) {
+            double d50 = sine_db(cabs[c], 50) - sine_db("DI", 50), d300 = sine_db(cabs[c], 300) - sine_db("DI", 300);
+            top[c] = sine_db(cabs[c], 4000) - sine_db("DI", 4000);
+            char w[128]; snprintf(w, sizeof w, "%s keeps the bottom octave (50 Hz %+.1f dB against 300 Hz %+.1f dB)", cabs[c], d50, d300);
+            check(d50 > d300 - 9.0, w);
+        }
+        char w[128]; snprintf(w, sizeof w, "a 15\" gives up the top long before a 10\" (4 kHz: 1x15 %.1f, 4x10 %.1f, 8x10 %.1f dB)", top[2], top[1], top[0]);
+        check(top[2] < top[1] - 10 && top[2] < top[0] - 6, w);
+    }
     {   /* on a driven voice, Blend 100 makes the lows clean: a low sine's harmonics
          * below the crossover drop */
         auto lowthd = [&](const char *blend) {
@@ -153,7 +168,7 @@ int main(int argc, char **argv) {
         check(d100 < d0 - 5 && d50 < d0 - 2, w);
     }
     { fresh(); api->set_param(inst, "cab", "DI"); auto none = run(chord(2.0));
-      fresh(); api->set_param(inst, "cab", "4x10"); auto c4 = run(chord(2.0));
+      fresh(); api->set_param(inst, "cab", "8x10"); auto c4 = run(chord(2.0));
       fresh(); api->set_param(inst, "cab", "1x15"); auto c15 = run(chord(2.0));
       check(band_db(none, 5000, 15000) - band_db(c4, 5000, 15000) > 6, "a cabinet rolls off the fizz the DI keeps");
       check(fabs(band_db(c15, 2000, 6000) - band_db(c4, 2000, 6000)) > 1, "the cabinets differ"); }
@@ -190,7 +205,7 @@ int main(int argc, char **argv) {
       check(v_ok && g_ok && bl_ok && c_ok && cab_ok && atoi(b3) == -6, "CCs set Voice, Gain, Blend, Comp, Cab and Level; a note changes nothing"); }
 
     /* cost: the dearest voice with everything in */
-    fresh(); api->set_param(inst, "voice", "Glass"); api->set_param(inst, "cab", "2x10");
+    fresh(); api->set_param(inst, "voice", "Glass"); api->set_param(inst, "cab", "4x10");
     auto x = chord(20.0); clock_t t0 = clock(); run(x); double cpu = (double)(clock() - t0) / CLOCKS_PER_SEC;
     printf("amp: %.0fx realtime on this machine (%.0f us per 128-frame block)\n", 20.0 / cpu, cpu / (20.0 * 44100 / 128) * 1e6);
 
