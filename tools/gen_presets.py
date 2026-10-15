@@ -8,7 +8,7 @@ and the amp (CHONK AMP, sent with the first note). Several presets per style
 on different grooves, so a song can move between them.
 
 CHONK AMP voices: 0 Clean, 1 Vintage, 2 Rock, 3 Grit, 4 Fuzz, 5 Sub
-CHONK AMP cabs:   0 DI, 1 8x10, 2 4x10, 3 1x15, 4 2x12
+CHONK AMP cabs:   0 DI, 1 4x10, 2 2x10, 3 1x15, 4 Bassman
 """
 import json, os
 
@@ -31,7 +31,7 @@ PRESETS = [
  ("Rock Octaves",     "Root Rock",   "3A Driving Octaves", "bright", amp(2, 55, 50, 60, 55, 55, 50, 1)),
  ("Punk Downstrokes", "Punk",        "1A Downpicked 8ths", "bright", amp(3, 55, 50, 60, 60, 45, 50, 1)),
  ("Punk Stops",       "Punk",        "3A Stop Hits",       "bright", amp(3, 55, 50, 60, 60, 45, 50, 1)),
- ("Hardcore Rumble",  "Hardcore",    "1A 16th Downpicking","bright", amp(4, 55, 55, 55, 55, 50, 60, 1)),
+ ("Hardcore Rumble",  "Hardcore",    "1A 16th Downpicking","bright", amp(4, 55, 55, 55, 55, 50, 60, 1, -3)),
  ("Post-Punk Hook",   "Post-Punk",   "1A High Melody",     "bright", amp(1, 40, 40, 55, 70, 60, 50, 2)),
  ("Post-Punk Drive",  "Post-Punk",   "2A Driving 8ths",    "bright", amp(3, 45, 45, 60, 65, 50, 50, 2)),
  ("Motorik Engine",   "Motorik",     "1A Motorik 8ths",    "pbass",  amp(1, 35, 55, 55, 50, 60, 55, 1)),

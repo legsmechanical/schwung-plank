@@ -3,6 +3,7 @@
  * file to CHONK's tests/render_events to hear it.
  *   scenario out.txt "<pattern>" <bpm> <beats per chord> <chord> [<chord> ...]
  *   scenario out.txt "shape:<style>" <bpm> <beats per chord> <chord> ...
+ *   scenario out.txt "preset:<name>" <bpm> <beats per chord> <chord> ...
  *   chord = notes joined by commas, e.g. 40,47,52; append "~" to press it
  *   before letting go of the one before (legato), "." for a rest.
  *   Optional env: KEY=<key name> SCALE=<scale name> VEL=<velocity> */
@@ -18,6 +19,7 @@ int main(int argc, char **argv) {
     void *inst = api->create_instance(NULL, NULL);
     std::string what = argv[2];
     if (what.rfind("shape:", 0) == 0) { api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", what.substr(6).c_str()); }
+    else if (what.rfind("preset:", 0) == 0) api->set_param(inst, "preset", what.substr(7).c_str());
     else api->set_param(inst, "pattern", argv[2]);
     if (getenv("KEY")) api->set_param(inst, "key", getenv("KEY"));
     if (getenv("SCALE")) api->set_param(inst, "scale", getenv("SCALE"));
