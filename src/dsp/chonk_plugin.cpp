@@ -311,6 +311,8 @@ typedef struct {
     int     fall_frames;    /* fall-off: frames left before the gate drops */
     int     rearm;          /* the gate dropped since the last render      */
     float   wheel, string_bend;   /* pitch wheel and protocol bend, -1..1  */
+    uint32_t rx_notes, rx_ccs, rx_proto;  /* what has arrived (get_param "rx_debug", for device checks) */
+    int     rx_last_cc, rx_last_val;
 
     /* voice inputs (bass.dsp) */
     FAUSTFLOAT *z_gate, *z_gain, *z_key, *z_freq, *z_trigger, *z_wake;
@@ -932,6 +934,7 @@ static void protocol_timers(chonk_t *inst, int frames) {
 static void protocol_cc(chonk_t *inst, int cc, int v) {
     float f = (float)v / 127.0f;
     int hi = v >= 64;
+    if ((cc >= 20 && cc <= 35) || (cc >= 102 && cc <= 119)) inst->rx_proto++;
     switch (cc) {
         /* per note */
         case CC_STROKE:      inst->pn_stroke = v == 0 ? -1 : hi; break;
@@ -970,6 +973,8 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
     uint8_t status = msg[0] & 0xF0;
     uint8_t d1 = msg[1];
     uint8_t d2 = (len > 2) ? msg[2] : 0;
+    if (status == 0x90 && d2 > 0) inst->rx_notes++;
+    if (status == 0xB0) { inst->rx_ccs++; inst->rx_last_cc = d1; inst->rx_last_val = d2; }
 
     switch (status) {
         case 0x90:
@@ -1154,6 +1159,10 @@ static int v2_get_param(void *instance, const char *key, char *buf, int buf_len)
     /* The shared sound-generator UI puts this in the status line. One
      * waveguide, one string — see the voice-model note at the top. */
     if (strcmp(key, "polyphony") == 0) return snprintf(buf, buf_len, "1");
+    /* For device checks: what MIDI has arrived, and the last CC. */
+    if (strcmp(key, "rx_debug") == 0)
+        return snprintf(buf, buf_len, "notes %u ccs %u protocol %u last %d=%d", inst->rx_notes, inst->rx_ccs,
+                        inst->rx_proto, inst->rx_last_cc, inst->rx_last_val);
 
     const param_def_t *p = find_param(key);
     if (!p) return -1;   /* NEGATIVE for an unknown key: 0 would claim the value is "" */
