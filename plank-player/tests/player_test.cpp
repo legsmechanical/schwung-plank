@@ -264,7 +264,9 @@ int main() {
 
     /* ---- The pages ---- */
     std::string h = gp("ui_hierarchy");
-    check(h.find("\"presets\"") != std::string::npos && h.find("\"touch\"") != std::string::npos, "pages: presets, song, hands, touch");
+    check(h.find("\"root\":{\"label\":\"PLANK PLAYER\",\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\"") != std::string::npos
+          && h.find("\"presets\"") == std::string::npos && h.find("\"touch\"") != std::string::npos,
+          "the presets are on root (the first page); song, hands, touch below it");
 
     printf("\n%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
