@@ -1,12 +1,12 @@
 {
-  "id": "chonk-amp",
-  "name": "CHONK AMP",
-  "abbrev": "CAMP",
+  "id": "plank-amp",
+  "name": "PLANK AMP",
+  "abbrev": "PAMP",
   "version": "0.1.0",
   "description": "A light bass amp: an Ampeg SVT preamp (GxSVT), a SansAmp Bass Driver DI (Bass21), Glass (a Microtubes-style CMOS drive), plus Clean, Vintage and Sub; bass cabinets (8x10, 4x10, 1x15) modelled from bass speakers' data; a compressor in front and Blend, which keeps the lows clean under a driven voice.",
   "author": "legsmechanical",
   "license": "GPL-3.0-or-later",
-  "dsp": "chonk-amp.so",
+  "dsp": "plank-amp.so",
   "api_version": 2,
   "capabilities": {
     "chainable": true,
@@ -114,7 +114,7 @@
       "modes": null,
       "levels": {
         "root": {
-          "label": "CHONK AMP",
+          "label": "PLANK AMP",
           "params": [
             {
               "key": "voice",

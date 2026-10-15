@@ -2,14 +2,14 @@
  * Audition render: plays a short line through the module and writes a WAV,
  * so a change to the port can be HEARD without a device in front of you.
  *
- *   ./scripts/render.sh            -> build/chonk_demo.wav
+ *   ./scripts/render.sh            -> build/plank_demo.wav
  *
  * Also prints a realtime factor. That number is measured on the workstation,
  * NOT on Move's ARM core — it is useful for spotting a change that made the
  * DSP ten times more expensive, and useless as an absolute budget. The only
  * real CPU answer comes from the device.
  */
-#include "../src/dsp/chonk_plugin.cpp"
+#include "../src/dsp/plank_plugin.cpp"
 
 #include <cstdio>
 #include <ctime>
@@ -60,7 +60,7 @@ static void write_wav(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    const char *out = (argc > 1) ? argv[1] : "build/chonk_demo.wav";
+    const char *out = (argc > 1) ? argv[1] : "build/plank_demo.wav";
     g_api = move_plugin_init_v2(NULL);
     g_inst = g_api->create_instance(NULL, NULL);
 

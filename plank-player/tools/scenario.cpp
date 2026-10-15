@@ -1,6 +1,6 @@
 /* Runs the player over a chord progression with a running transport and writes
  * the MIDI it sends, one event per line: "<frame> <status> <d1> <d2>". Feed the
- * file to CHONK's tests/render_events to hear it.
+ * file to PLANK's tests/render_events to hear it.
  *   scenario out.txt "<pattern>" <bpm> <beats per chord> <chord> [<chord> ...]
  *   scenario out.txt "shape:<style>" <bpm> <beats per chord> <chord> ...
  *   scenario out.txt "preset:<name>" <bpm> <beats per chord> <chord> ...

@@ -1,6 +1,6 @@
-"""Renders every pattern through CHONK over a progression and checks each
+"""Renders every pattern through PLANK over a progression and checks each
 note sounded at its pitch (tools/analyze.py). Needs build/scenario and
-../schwung-chonk/build/render_events.
+../plank/build/render_events.
     python3 tools/render_all.py [substring]"""
 import re, subprocess, sys
 src = open('src/dsp/patterns.h').read()
@@ -14,7 +14,7 @@ for name, steps, style, sw in pats:
     tag = re.sub(r'[^A-Za-z0-9]+', '_', full)
     ev, raw = f"build/all/{tag}.txt", f"build/all/{tag}.raw"
     subprocess.run(["./build/scenario", ev, full, "100", "8", "45,48,52", "41,45,48", "48,52,55", "43,47,50"], check=True)
-    subprocess.run(["../schwung-chonk/build/render_events", ev, raw, "100"], check=True)
+    subprocess.run(["../plank/build/render_events", ev, raw, "100"], check=True)
     out = subprocess.run(["python3", "tools/analyze.py", ev, raw], capture_output=True, text=True).stdout
     m = re.search(r'(\d+) notes, (\d+) flagged', out)
     n, f = int(m.group(1)), int(m.group(2))

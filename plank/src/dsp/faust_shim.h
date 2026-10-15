@@ -17,8 +17,8 @@
  * IS the parameter — writing it is how the wrapper drives the synth. Labels
  * come from params.lib / onetrick.lib and are matched by exact string.
  */
-#ifndef CHONK_FAUST_SHIM_H
-#define CHONK_FAUST_SHIM_H
+#ifndef PLANK_FAUST_SHIM_H
+#define PLANK_FAUST_SHIM_H
 
 #include <cstring>
 
@@ -100,4 +100,4 @@ class ZoneMap : public UI {
     int count_ = 0;
 };
 
-#endif /* CHONK_FAUST_SHIM_H */
+#endif /* PLANK_FAUST_SHIM_H */

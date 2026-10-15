@@ -5,7 +5,7 @@
 set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-ID="chonk-amp"
+ID="plank-amp"
 MOVE_HOST="${MOVE_HOST:-ableton@move.local}"
 DEST="/data/UserData/schwung/modules/audio_fx/$ID"
 cd "$REPO_ROOT"

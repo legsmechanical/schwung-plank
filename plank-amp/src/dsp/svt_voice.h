@@ -3,14 +3,14 @@
  * modelled by Hermann Meyer in GxSVT.lv2 (https://github.com/brummer10/GxSVT.lv2,
  * GPL-3.0, commit f69e9235, 2023-03-08): src/dsp/gxsvt/, its stages copied
  * verbatim. Each stage is a circuit discretised by Guitarix's DK builder and
- * computes at whatever rate it is given, so it runs at CHONK AMP's 2x rate
+ * computes at whatever rate it is given, so it runs at PLANK AMP's 2x rate
  * like the Faust voices.
  *
  * GxSVT's chain is input stage -> volume (+ Ultra Lo / Ultra Hi switch
  * variants) -> Bass/Treble -> Middle (three frequency variants) -> output
  * stage -> power valves -> cabinet. Used here at its defaults — switches in
  * their first positions, which is the SVT's own flat setting — and without
- * GxSVT's cabinet: CHONK AMP's bass cabinets follow every voice.
+ * GxSVT's cabinet: PLANK AMP's bass cabinets follow every voice.
  *
  * Wrapped as the same `dsp` the Faust voices are, so the wrapper drives it
  * the same way: Gain is the SVT's volume (which IS its gain: the preamp

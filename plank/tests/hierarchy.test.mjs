@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const mod = JSON.parse(readFileSync(join(repo, "src", "module.json"), "utf8"));
-const wrapper = readFileSync(join(repo, "src", "dsp", "chonk_plugin.cpp"), "utf8");
+const wrapper = readFileSync(join(repo, "src", "dsp", "plank_plugin.cpp"), "utf8");
 
 const block = wrapper.match(/static const param_def_t PARAMS\[\] = \{([\s\S]*?)\n\};/)[1];
 const keys = [...block.matchAll(/\{\s*"([^"]+)"\s*,\s*"[^"]*"\s*,\s*(?:"[^"]*"|NULL)\s*,\s*K_/g)]

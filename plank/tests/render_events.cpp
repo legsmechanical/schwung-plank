@@ -1,7 +1,7 @@
 /* Renders a MIDI event file ("<frame> <status> <d1> <d2>" per line, as written
- * by CHONK PLAYER's tools/scenario) through CHONK, to mono int16 raw.
+ * by PLANK PLAYER's tools/scenario) through PLANK, to mono int16 raw.
  *   render_events events.txt out.raw [bpm] */
-#include "../src/dsp/chonk_plugin.cpp"
+#include "../src/dsp/plank_plugin.cpp"
 #include <vector>
 static double g_beat = 0;
 int main(int argc, char **argv) {

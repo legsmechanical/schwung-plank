@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Build the CHONK module for Schwung (Move, ARM64).
+# Build the PLANK module for Schwung (Move, ARM64).
 #
 # Auto-uses Docker for cross-compilation. Set CROSS_PREFIX to skip Docker.
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-IMAGE_NAME="move-anything-builder"
-ID="chonk"
+IMAGE_NAME="plank-builder"           # this module's own tag: never the shared move-anything-builder
+ID="plank"
 
 if [ -z "$CROSS_PREFIX" ] && [ ! -f "/.dockerenv" ]; then
-    echo "=== CHONK Module Build (via Docker) ==="
+    echo "=== PLANK Module Build (via Docker) ==="
     if ! docker image inspect "$IMAGE_NAME" &>/dev/null; then
         echo "Building Docker image (first time only)..."
         docker build -t "$IMAGE_NAME" -f "$SCRIPT_DIR/Dockerfile" "$REPO_ROOT"
@@ -43,7 +43,7 @@ fi
 CROSS_PREFIX="${CROSS_PREFIX:-aarch64-linux-gnu-}"
 cd "$REPO_ROOT"
 
-echo "=== Building CHONK Module ==="
+echo "=== Building PLANK Module ==="
 echo "Cross prefix: $CROSS_PREFIX"
 
 # Wipe dist first: every file below is regenerated from src, so anything
@@ -58,7 +58,7 @@ mkdir -p build "dist/$ID"
 #   decay. If CPU becomes a problem, measure before reaching for it.
 echo "Compiling DSP plugin..."
 ${CROSS_PREFIX}g++ -g -O3 -shared -fPIC -std=c++14 -Wno-comment \
-    src/dsp/chonk_plugin.cpp \
+    src/dsp/plank_plugin.cpp \
     -o build/dsp.so \
     -Isrc/dsp \
     -lm

@@ -1,4 +1,4 @@
-# CHONK AMP build environment
+# PLANK AMP build environment
 # Targets: Ableton Move (aarch64 Linux)
 #
 # No Faust here on purpose: the DSP is generated on a workstation by

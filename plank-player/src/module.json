@@ -1,9 +1,9 @@
 {
-  "id": "chonk-player",
-  "name": "CHONK PLAYER",
-  "abbrev": "CPLR",
+  "id": "plank-player",
+  "name": "PLANK PLAYER",
+  "abbrev": "PPLR",
   "version": "0.0.1",
-  "description": "A bass player for CHONK. Shape mode plays what you play the way a genre's bassist would (finger, pick or slap, muting, ghosts, hammer-ons and slides); Pattern mode plays a bass line from a held chord — rock, punk, post-punk, metal, Motown, funk, slap, disco, reggae, dub, blues, walking jazz, bossa, house, hip-hop. Key and tempo from the host.",
+  "description": "A bass player for PLANK. Shape mode plays what you play the way a genre's bassist would (finger, pick or slap, muting, ghosts, hammer-ons and slides); Pattern mode plays a bass line from a held chord — rock, punk, post-punk, metal, Motown, funk, slap, disco, reggae, dub, blues, walking jazz, bossa, house, hip-hop. Key and tempo from the host.",
   "author": "legsmechanical",
   "license": "GPL-3.0-or-later",
   "dsp": "dsp.so",
@@ -22,7 +22,7 @@
           "name_param": "preset_name"
         },
         "root": {
-          "label": "CHONK PLAYER",
+          "label": "PLANK PLAYER",
           "params": [
             {
               "key": "mode",

@@ -12,7 +12,7 @@ const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MAX = 22;   /* the fleet's own practical ceiling; the doc says ~20 */
 
 const help = JSON.parse(readFileSync(join(repo, "src", "help.json"), "utf8"));
-const wrapper = readFileSync(join(repo, "src", "dsp", "chonk_plugin.cpp"), "utf8");
+const wrapper = readFileSync(join(repo, "src", "dsp", "plank_plugin.cpp"), "utf8");
 
 let fails = 0, lines = 0, leaves = 0;
 const fail = (m) => { console.log(`  FAIL  ${m}`); fails++; };

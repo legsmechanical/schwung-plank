@@ -1,15 +1,15 @@
 /*
- * Host-side tests for the CHONK wrapper: build native, run on the workstation.
+ * Host-side tests for the PLANK wrapper: build native, run on the workstation.
  *
  *   ./scripts/test.sh
  *
  * The wrapper is #included rather than linked so the tests can reach the
- * static tables (PARAMS, CHONK_FACTORY) the module's behaviour is defined by.
+ * static tables (PARAMS, PLANK_FACTORY) the module's behaviour is defined by.
  * Everything here is reachable without a device: the DSP is deterministic and
  * needs no audio hardware, so "does a note make a sound" is a real assertion
  * and not a stand-in for playing it.
  */
-#include "../src/dsp/chonk_plugin.cpp"
+#include "../src/dsp/plank_plugin.cpp"
 
 #include <cstdio>
 #include <cmath>
@@ -100,7 +100,7 @@ static float pitch_hz(const std::vector<float> &x, size_t a, size_t n) {
 static float semis(float hz, float ref) { return 12.0f * log2f(hz / ref); }
 
 static void protocol_tests(plugin_api_v2_t *api) {
-    printf("\n-- protocol (CHONK PLAYER) --\n");
+    printf("\n-- protocol (PLANK PLAYER) --\n");
     void *inst = api->create_instance(NULL, NULL);
     const int B = 128;
     int16_t buf[B * 2];
@@ -250,7 +250,7 @@ int main(void) {
     note_off(api, inst, KS_MUTE);
 
     /* ---- a keyswitch and the latch drive the same Faust button ---- */
-    chonk_t *c = (chonk_t *)inst;
+    plank_t *c = (plank_t *)inst;
     FAUSTFLOAT *zmute = c->bass_zones.find("Articulation_Mute");
     ok(zmute != NULL, "Articulation_Mute zone resolved");
     note_on(api, inst, KS_MUTE, 100);
@@ -289,10 +289,10 @@ int main(void) {
     ok(zeq && fabsf(*zeq - 6.0f) < 0.01f, "EQ band reaches the output DSP");
 
     /* ---- presets ---- */
-    ok(CHONK_FACTORY_COUNT == 9, "all nine factory presets compiled in");
-    ok(CHONK_FACTORY_PARAMS == CHONK_PARAM_COUNT,
+    ok(PLANK_FACTORY_COUNT == 9, "all nine factory presets compiled in");
+    ok(PLANK_FACTORY_PARAMS == PLANK_PARAM_COUNT,
        "the factory bank has one column per parameter");
-    ok(std::string(CHONK_FACTORY[0].name) == "J-Bass", "slot 0 is J-Bass");
+    ok(std::string(PLANK_FACTORY[0].name) == "J-Bass", "slot 0 is J-Bass");
 
     api->set_param(inst, "preset", "3");
     ok(get(api, inst, "preset") == "3", "preset index round-trips");
@@ -650,7 +650,7 @@ int main(void) {
         /* Down and up must actually sound different. */
         auto stroke = [&](int up, std::vector<int16_t> &out) {
             void *t = api->create_instance(NULL, NULL);
-            chonk_t *tc = (chonk_t *)t;
+            plank_t *tc = (plank_t *)t;
             api->set_param(t, "style", "Pick");
             /* Steer the NEXT stroke rather than the zone: voice_note_on calls
              * advance_pick, which would overwrite a zone set directly here —
@@ -712,7 +712,7 @@ int main(void) {
         int untouched = 0;
         for (int i = 0; i < 128 * 2; i++) if (buf[i] == 0x7777) untouched++;
         ok(untouched == 0, "a forced retrigger still fills every frame of the block");
-        chonk_t *tc = (chonk_t *)t;
+        plank_t *tc = (plank_t *)t;
         ok(tc->pending_trigger < 0.0f, "and the pending edge is consumed by that block");
         api->destroy_instance(t);
     }
@@ -737,7 +737,7 @@ int main(void) {
     ok(uih.find("\"root\"") != std::string::npos, "ui_hierarchy is served");
     std::string cp = get(api, inst, "chain_params");
     ok(cp.size() > 100 && cp[0] == '[', "chain_params is served");
-    for (int i = 0; i < CHONK_PARAM_COUNT; i++) {
+    for (int i = 0; i < PLANK_PARAM_COUNT; i++) {
         std::string want = std::string("\"key\":\"") + PARAMS[i].key + "\"";
         if (cp.find(want) == std::string::npos) {
             printf("  FAIL  chain_params is missing %s\n", PARAMS[i].key);

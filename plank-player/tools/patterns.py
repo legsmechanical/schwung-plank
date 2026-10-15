@@ -1,10 +1,10 @@
-"""CHONK PLAYER's pattern library — the source of truth for src/dsp/patterns.h.
+"""PLANK PLAYER's pattern library — the source of truth for src/dsp/patterns.h.
 
     python3 tools/patterns.py        (writes src/dsp/patterns.h)
 
 Each style has grooves (numbered) and variations of each (lettered): A the
 main line, B busier, C sparser, D a break. Shown as "1A Root 8ths". Steps are
-16ths, one or two bars, in CHONK PLAYER's token language (src/dsp/player.cpp):
+16ths, one or two bars, in PLANK PLAYER's token language (src/dsp/player.cpp):
 
   R r   the root, accent / weak               1-9   a chord degree: 1 root,
   L l   the fifth BELOW the root                      2 ninth, 3 third, 4 fourth,

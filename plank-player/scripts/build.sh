@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Build CHONK PLAYER for Move (aarch64) in Docker.
+# Build PLANK PLAYER for Move (aarch64) in Docker.
 set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-IMAGE_NAME="chonk-player-builder"     # this module's own tag; move-anything-builder is shared
-ID="chonk-player"
+IMAGE_NAME="plank-player-builder"     # this module's own tag; move-anything-builder is shared
+ID="plank-player"
 
 if [ -z "$CROSS_PREFIX" ] && [ ! -f "/.dockerenv" ]; then
-    echo "=== CHONK PLAYER Build (via Docker) ==="
+    echo "=== PLANK PLAYER Build (via Docker) ==="
     docker image inspect "$IMAGE_NAME" &>/dev/null || docker build -t "$IMAGE_NAME" -f "$SCRIPT_DIR/Dockerfile" "$REPO_ROOT"
     # module.json's typed ui_hierarchy is generated from the plugin's own
     # parameter table, by compiling it natively and asking it.

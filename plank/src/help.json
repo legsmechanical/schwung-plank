@@ -1,5 +1,5 @@
 {
- "title": "CHONK",
+ "title": "PLANK",
  "children": [
   {
    "title": "Overview",
@@ -21,7 +21,7 @@
     "chosen.",
     "",
     "Ported from OneTrick",
-    "CHONK by Punk Labs.",
+    "PLANK by Punk Labs.",
     "GPL-3.0-or-later."
    ]
   },
@@ -474,18 +474,18 @@
    ]
   },
   {
-   "title": "CHONK PLAYER",
+   "title": "PLANK PLAYER",
    "lines": [
-    "CHONK PLAYER (a",
+    "PLANK PLAYER (a",
     "MIDI effect) plays",
-    "CHONK like a bass",
+    "PLANK like a bass",
     "player: strokes,",
     "ghosts, mutes,",
     "hammer-ons, slides.",
     "It sends CCs before",
     "its notes. What it",
     "sets is never saved",
-    "into CHONK; turn a",
+    "into PLANK; turn a",
     "knob yourself and",
     "it is yours again."
    ]

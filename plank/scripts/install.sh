@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Install the CHONK module to Move over the USB-ethernet tether (or WiFi).
+# Install the PLANK module to Move over the USB-ethernet tether (or WiFi).
 # Set MOVE_HOST to override (default ableton@move.local).
 #
-# A dsp.so swap loads fresh on the next instantiation; if CHONK is loaded,
+# A dsp.so swap loads fresh on the next instantiation; if PLANK is loaded,
 # swap it out and back in, or restart the host.
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-ID="chonk"
+ID="plank"
 MOVE_HOST="${MOVE_HOST:-ableton@move.local}"
 DEST="/data/UserData/schwung/modules/sound_generators/$ID"
 
@@ -19,7 +19,7 @@ if [ ! -d "dist/$ID" ]; then
     exit 1
 fi
 
-echo "=== Installing CHONK Module -> $MOVE_HOST ==="
+echo "=== Installing PLANK Module -> $MOVE_HOST ==="
 ssh "$MOVE_HOST" "mkdir -p $DEST"
 # Copy to a temp name and atomic mv. Scp'ing directly over a live dlopen'd
 # dsp.so overwrites the mapped inode in place and wedges the host.

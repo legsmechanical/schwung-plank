@@ -2,7 +2,7 @@
 # Copy to the Move's stock MIDI FX folder (dAVEBOx's is a link to it). Restarts nothing.
 set -e
 cd "$(dirname "$0")/.."
-ID="chonk-player"; MOVE_HOST="${MOVE_HOST:-ableton@move.local}"
+ID="plank-player"; MOVE_HOST="${MOVE_HOST:-ableton@move.local}"
 DEST="/data/UserData/schwung/modules/midi_fx/$ID"
 [ -d "dist/$ID" ] || { echo "Run ./scripts/build.sh first."; exit 1; }
 ssh "$MOVE_HOST" "mkdir -p $DEST"

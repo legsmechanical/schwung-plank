@@ -1,4 +1,4 @@
-# CHONK
+# PLANK
 
 **A physically modeled electric bass for Schwung on the Ableton Move.**
 
@@ -147,10 +147,10 @@ On-device help covers all of the above (Shift+Vol+Menu → Help → Modules).
 
 ---
 
-## CHONK PLAYER's control protocol
+## PLANK PLAYER's control protocol
 
-CHONK PLAYER (a separate MIDI effect) plays CHONK the way a bass player would,
-through CCs sent just before each note. With none sent, CHONK plays exactly as
+PLANK PLAYER (a separate MIDI effect) plays PLANK the way a bass player would,
+through CCs sent just before each note. With none sent, PLANK plays exactly as
 it does by hand.
 
 **Per note** (used up by the next note-on): 21 stroke (1-63 down, 64-127 up),
@@ -198,7 +198,7 @@ build line, `-lang cpp` in place of `-lang rust`, into `src/dsp/generated/` —
 machine output, never hand-edited.
 
 What this repo replaces is upstream's nih-plug/egui host.
-`src/dsp/chonk_plugin.cpp` is the `plugin_api_v2` wrapper: the voice logic
+`src/dsp/plank_plugin.cpp` is the `plugin_api_v2` wrapper: the voice logic
 (transcribed from `OneTrickMonoVoice`, edge cases included), the MIDI surface,
 and the parameter surface Schwung reads.
 
@@ -251,10 +251,10 @@ The original source drop is kept under `original source/` for provenance.
 ## Building
 
 ```sh
-./scripts/build.sh      # cross-compile for Move via Docker -> dist/chonk-module.tar.gz
+./scripts/build.sh      # cross-compile for Move via Docker -> dist/plank-module.tar.gz
 ./scripts/install.sh    # deploy to ableton@move.local (MOVE_HOST to override)
 ./scripts/test.sh       # host-side tests + help lint, no device needed
-./scripts/render.sh     # audition/A-B WAV -> build/chonk_demo.wav
+./scripts/render.sh     # audition/A-B WAV -> build/plank_demo.wav
 ./scripts/gen_dsp.sh    # regenerate the C++ from the .dsp sources (brew install faust)
 ```
 

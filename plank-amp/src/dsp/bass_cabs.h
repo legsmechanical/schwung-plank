@@ -1,5 +1,5 @@
 /*
- * CHONK AMP's bass cabinets: models, not recordings.
+ * PLANK AMP's bass cabinets: models, not recordings.
  *
  * There are no freely licensed bass-cabinet impulse responses to be had (the
  * 8x10 packs are commercial or of unknown origin), and the guitar cabinets

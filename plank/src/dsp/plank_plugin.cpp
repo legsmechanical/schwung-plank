@@ -1,5 +1,5 @@
 /*
- * CHONK — Schwung plugin_api_v2 wrapper around OneTrick CHONK's Faust DSP.
+ * PLANK — Schwung plugin_api_v2 wrapper around OneTrick CHONK's Faust DSP.
  *
  * Upstream: OneTrick CHONK 1.0.0, Punk Labs LLC, GPL-3.0-or-later
  * (https://punklabs.com/ot-chonk). The synth IS the Faust code: bass.dsp is a
@@ -34,7 +34,7 @@
 #include "faust_shim.h"
 #include "generated/dsp_bass.hpp"
 #include "generated/dsp_output.hpp"
-#include "factory_bank.h"     /* CHONK_FACTORY[] — generated from Punk Labs' .preset files */
+#include "factory_bank.h"     /* PLANK_FACTORY[] — generated from Punk Labs' .preset files */
 
 /* ---- host / plugin ABI (mirrors src/host/plugin_api_v1.h in the host) ---- */
 #ifndef MOVE_SAMPLE_RATE
@@ -92,8 +92,8 @@ static const host_api_v1_t *g_host = NULL;
  *  plugin and puts the seven articulation keyswitches in the octave under it.
  *  Those notes are consumed, never played.
  * ======================================================================== */
-#define CHONK_MIN_NOTE 48   /* C3  */
-#define CHONK_MAX_NOTE 91   /* G6  */
+#define PLANK_MIN_NOTE 48   /* C3  */
+#define PLANK_MAX_NOTE 91   /* G6  */
 
 #define KS_MUTE       36    /* C2  */
 #define KS_SLIDE_DOWN 37    /* C#2 */
@@ -105,9 +105,9 @@ static const host_api_v1_t *g_host = NULL;
 #define KS_RING       43    /* G2  — this port's Ring/Gate, next pad up */
 #define KS_ALTPICK    44    /* G#2 — this port's Alternate Picking */
 
-#define CHONK_MAX_HELD 32
+#define PLANK_MAX_HELD 32
 
-/* ---- Protocol: what CHONK PLAYER sends ahead of a note-on --------------- *
+/* ---- Protocol: what PLANK PLAYER sends ahead of a note-on --------------- *
  * Per-note (used up by the next note-on):
  *   21 stroke    0 = alt pick decides, 1..63 down, 64..127 up
  *   31 ghost     >=64: a dead note (full mute, quieter)
@@ -264,10 +264,10 @@ static const param_def_t PARAMS[] = {
      * driven. See voice_note_on and v2_render_block. */
     {"retrig",   "Retrigger",   NULL,                  K_TOGGLE, 0, 1, 0, NULL, 1},
 };
-#define CHONK_PARAM_COUNT ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
+#define PLANK_PARAM_COUNT ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
 
 static const param_def_t *find_param(const char *key) {
-    for (int i = 0; i < CHONK_PARAM_COUNT; i++)
+    for (int i = 0; i < PLANK_PARAM_COUNT; i++)
         if (strcmp(PARAMS[i].key, key) == 0) return &PARAMS[i];
     return NULL;
 }
@@ -289,12 +289,12 @@ typedef struct {
     /* Resolved once at create: two pointers per param, because Mix/EQ live in
      * output.dsp and the rest in bass.dsp, and params.lib is imported by both
      * (Sustain, for instance, only materializes in the one that reads it). */
-    FAUSTFLOAT *zone_bass[CHONK_PARAM_COUNT];
-    FAUSTFLOAT *zone_out[CHONK_PARAM_COUNT];
-    float       value[CHONK_PARAM_COUNT];      /* display units */
-    /* Protocol overrides (CHONK PLAYER). Never saved; see eff(). */
-    float       ov[CHONK_PARAM_COUNT];
-    uint8_t     has_ov[CHONK_PARAM_COUNT];
+    FAUSTFLOAT *zone_bass[PLANK_PARAM_COUNT];
+    FAUSTFLOAT *zone_out[PLANK_PARAM_COUNT];
+    float       value[PLANK_PARAM_COUNT];      /* display units */
+    /* Protocol overrides (PLANK PLAYER). Never saved; see eff(). */
+    float       ov[PLANK_PARAM_COUNT];
+    uint8_t     has_ov[PLANK_PARAM_COUNT];
 
     /* Per-note protocol: consumed by the NEXT note-on, then reset. */
     int     pn_stroke;      /* -1 = alt pick decides, 0 down, 1 up   */
@@ -320,10 +320,10 @@ typedef struct {
     FAUSTFLOAT *z_slide_up, *z_slide_down, *z_let_ring;
     FAUSTFLOAT *z_out_wake, *z_out_modwheel;
 
-    uint8_t held[CHONK_MAX_HELD];   /* note stack, oldest first */
+    uint8_t held[PLANK_MAX_HELD];   /* note stack, oldest first */
     int     held_count;
     int     gate_count;             /* upstream's param_gate_counter */
-    uint8_t sustained[CHONK_MAX_HELD];
+    uint8_t sustained[PLANK_MAX_HELD];
     int     sustained_count;
     int     sustain_pedal;
 
@@ -335,23 +335,23 @@ typedef struct {
     FAUSTFLOAT *z_pick_up;
     FAUSTFLOAT *z_style[STYLE_COUNT];  /* NULL, finger, pick, slap */
     int     octave_transpose;
-    int     cur_preset;             /* index into CHONK_FACTORY, -1 = Init */
+    int     cur_preset;             /* index into PLANK_FACTORY, -1 = Init */
     char    module_dir[512];
 
     float   mono[MOVE_FRAMES_PER_BLOCK * 4];
     float   outL[MOVE_FRAMES_PER_BLOCK * 4];
     float   outR[MOVE_FRAMES_PER_BLOCK * 4];
-} chonk_t;
+} plank_t;
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
-/* What a setting is right now: a protocol override if CHONK PLAYER set one,
+/* What a setting is right now: a protocol override if PLANK PLAYER set one,
  * else the saved value. Every reader below goes through this; "state" alone
  * reads value[], so an override is never saved into the slot. */
-static float eff(const chonk_t *inst, int i) { return inst->has_ov[i] ? inst->ov[i] : inst->value[i]; }
+static float eff(const plank_t *inst, int i) { return inst->has_ov[i] ? inst->ov[i] : inst->value[i]; }
 
 
-static void write_zone(chonk_t *inst, int i, float display) {
+static void write_zone(plank_t *inst, int i, float display) {
     if (inst->zone_bass[i]) *inst->zone_bass[i] = (FAUSTFLOAT)display;
     if (inst->zone_out[i])  *inst->zone_out[i]  = (FAUSTFLOAT)display;
 }
@@ -369,7 +369,7 @@ static void write_zone(chonk_t *inst, int i, float display) {
  * This matches what the Style keyswitches already do to the Style enum, so
  * every articulation pad now means the same thing: while I am held, I am the
  * one deciding. */
-static void apply_artic(chonk_t *inst, int a) {
+static void apply_artic(plank_t *inst, int a) {
     const param_def_t *p = find_param(kArticKey[a]);
     if (!p) return;
     int idx = (int)(p - PARAMS);
@@ -383,7 +383,7 @@ static void apply_artic(chonk_t *inst, int a) {
 /* One of the three style buttons is up, the rest are down. A held keyswitch
  * wins over the latched enum for as long as it is held — the pad is the
  * gesture, the enum is the setting. */
-static void apply_style(chonk_t *inst) {
+static void apply_style(plank_t *inst) {
     const param_def_t *p = find_param("style");
     if (!p) return;
     int latched = (int)eff(inst, (int)(p - PARAMS));
@@ -394,7 +394,7 @@ static void apply_style(chonk_t *inst) {
 }
 
 /* Pass a setting's current (effective) value on to what it drives. */
-static void apply_param(chonk_t *inst, int i) {
+static void apply_param(plank_t *inst, int i) {
     const param_def_t *p = &PARAMS[i];
     float v = eff(inst, i);
     if (p->kind == K_HOST) return;
@@ -420,7 +420,7 @@ static void apply_param(chonk_t *inst, int i) {
 }
 
 /* A saved setting. Changing it yourself takes it back from an override. */
-static void set_value(chonk_t *inst, int i, float display) {
+static void set_value(plank_t *inst, int i, float display) {
     const param_def_t *p = &PARAMS[i];
     float v = clampf(display, p->min, p->max);
     if (v != inst->value[i]) inst->has_ov[i] = 0;
@@ -428,7 +428,7 @@ static void set_value(chonk_t *inst, int i, float display) {
     apply_param(inst, i);
 }
 
-static void set_override(chonk_t *inst, const char *key, float display) {
+static void set_override(plank_t *inst, const char *key, float display) {
     const param_def_t *p = find_param(key);
     if (!p) return;
     int i = (int)(p - PARAMS);
@@ -437,12 +437,12 @@ static void set_override(chonk_t *inst, const char *key, float display) {
     apply_param(inst, i);
 }
 
-static void clear_overrides(chonk_t *inst) {
-    for (int i = 0; i < CHONK_PARAM_COUNT; i++)
+static void clear_overrides(plank_t *inst) {
+    for (int i = 0; i < PLANK_PARAM_COUNT; i++)
         if (inst->has_ov[i]) { inst->has_ov[i] = 0; apply_param(inst, i); }
 }
 
-static void apply_key(chonk_t *inst, const char *key) {
+static void apply_key(plank_t *inst, const char *key) {
     const param_def_t *p = find_param(key);
     if (p) apply_param(inst, (int)(p - PARAMS));
 }
@@ -453,7 +453,7 @@ static void apply_key(chonk_t *inst, const char *key) {
  * ======================================================================== */
 static float note_to_freq(float note) { return 440.0f * powf(2.0f, (note - 69.0f) / 12.0f); }
 
-static void voice_wake(chonk_t *inst) {
+static void voice_wake(plank_t *inst) {
     /* Upstream burns one sample with the gate down and WakeUp toggled so the
      * smoothed parameters restart from their real values instead of ramping up
      * from whatever they decayed to while idle. We keep WakeUp pinned on: the
@@ -463,14 +463,14 @@ static void voice_wake(chonk_t *inst) {
     if (inst->z_out_wake) *inst->z_out_wake = 1.0f;
 }
 
-static void voice_note_change(chonk_t *inst, float note) {
+static void voice_note_change(plank_t *inst, float note) {
     if (inst->z_key) *inst->z_key = (FAUSTFLOAT)note;
     if (inst->z_freq) *inst->z_freq = (FAUSTFLOAT)note_to_freq(note);
 }
 
 /* Alternate picking is on if the latch says so, or the pad is held and it does
  * not — the same invert every articulation pad does. */
-static int altpick_on(const chonk_t *inst) {
+static int altpick_on(const plank_t *inst) {
     const param_def_t *p = find_param("altpick");
     if (!p) return 0;
     int latched = (eff(inst, (int)(p - PARAMS)) >= 0.5f);
@@ -489,21 +489,21 @@ static int altpick_on(const chonk_t *inst) {
  * groove crosses it and short enough that a deliberate stop does. */
 #define kAltPickResetMs 1000
 
-static void advance_pick(chonk_t *inst) {
+static void advance_pick(plank_t *inst) {
     inst->idle_frames = 0;
     int up = altpick_on(inst) ? inst->next_up : 0;
-    /* CHONK PLAYER names the stroke itself; alternation carries on from it. */
+    /* PLANK PLAYER names the stroke itself; alternation carries on from it. */
     if (inst->pn_stroke >= 0) up = inst->pn_stroke;
     if (inst->z_pick_up) *inst->z_pick_up = (FAUSTFLOAT)up;
     inst->next_up = (altpick_on(inst) || inst->pn_stroke >= 0) ? !up : 0;
 }
 
-static int retrig_on(const chonk_t *inst) {
+static int retrig_on(const plank_t *inst) {
     const param_def_t *p = find_param("retrig");
     return p && eff(inst, (int)(p - PARAMS)) >= 0.5f;
 }
 
-static void voice_note_on(chonk_t *inst, float note, float velocity) {
+static void voice_note_on(plank_t *inst, float note, float velocity) {
     inst->gate_count++;
     voice_wake(inst);
     /* Before the trigger: Pick_Up is not smoothed, so it has to be right at
@@ -526,7 +526,7 @@ static void voice_note_on(chonk_t *inst, float note, float velocity) {
     /* ⚠ A release and the next press inside ONE block are the same case: the
      * DSP never sees the Trigger zone at 0, so without the forced edge a
      * repeated note at the same velocity does not pluck. A sequenced line
-     * (CHONK PLAYER's root eighths) does exactly that on every note. */
+     * (PLANK PLAYER's root eighths) does exactly that on every note. */
     if (retrig_on(inst) || inst->rearm) {
         if (inst->z_trigger) *inst->z_trigger = 0.0f;
         inst->pending_trigger = (float)velocity;
@@ -539,7 +539,7 @@ static void voice_note_on(chonk_t *inst, float note, float velocity) {
     voice_note_change(inst, note);
 }
 
-static void voice_gate_off(chonk_t *inst) {
+static void voice_gate_off(plank_t *inst) {
     /* note_off_internal: only when nothing is left holding the gate. Clearing
      * Trigger here is what re-arms Faust's rising edge for the next pluck. */
     if (inst->gate_count == 0) {
@@ -549,25 +549,25 @@ static void voice_gate_off(chonk_t *inst) {
     }
 }
 
-static int held_index(const chonk_t *inst, uint8_t note) {
+static int held_index(const plank_t *inst, uint8_t note) {
     for (int i = 0; i < inst->held_count; i++)
         if (inst->held[i] == note) return i;
     return -1;
 }
 
-static void held_remove_at(chonk_t *inst, int idx) {
+static void held_remove_at(plank_t *inst, int idx) {
     for (int i = idx; i < inst->held_count - 1; i++) inst->held[i] = inst->held[i + 1];
     inst->held_count--;
 }
 
-static void mono_note_on(chonk_t *inst, uint8_t note, float velocity) {
+static void mono_note_on(plank_t *inst, uint8_t note, float velocity) {
     int idx = held_index(inst, note);
     if (idx >= 0) held_remove_at(inst, idx);
-    if (inst->held_count < CHONK_MAX_HELD) inst->held[inst->held_count++] = note;
+    if (inst->held_count < PLANK_MAX_HELD) inst->held[inst->held_count++] = note;
     voice_note_on(inst, (float)note, velocity);
 }
 
-static void mono_note_off(chonk_t *inst, uint8_t note) {
+static void mono_note_off(plank_t *inst, uint8_t note) {
     int idx = held_index(inst, note);
     if (idx < 0) return;
     int was_top = (idx == inst->held_count - 1);
@@ -595,17 +595,17 @@ static void mono_note_off(chonk_t *inst, uint8_t note) {
 }
 
 /* ======================================================================== *
- *  The protocol note-on (CHONK PLAYER)
+ *  The protocol note-on (PLANK PLAYER)
  *
  *  Everything a bass player does to ONE note arrives as CCs just before its
  *  note-on and is used up by it: which way the pick moves, how hard the palm
  *  is on the string, whether it is a dead note, a hammer-on or a slide from the
  *  note before, a slide in from below, a fall-off when it is let go. With no
- *  CCs sent this is exactly mono_note_on — playing CHONK by hand is unchanged.
+ *  CCs sent this is exactly mono_note_on — playing PLANK by hand is unchanged.
  * ======================================================================== */
-static int clamp_note(int n) { return n < CHONK_MIN_NOTE ? CHONK_MIN_NOTE : (n > CHONK_MAX_NOTE ? CHONK_MAX_NOTE : n); }
+static int clamp_note(int n) { return n < PLANK_MIN_NOTE ? PLANK_MIN_NOTE : (n > PLANK_MAX_NOTE ? PLANK_MAX_NOTE : n); }
 
-static void begin_note(chonk_t *inst, uint8_t note, float vel) {
+static void begin_note(plank_t *inst, uint8_t note, float vel) {
     int sr = (g_host && g_host->sample_rate > 0) ? g_host->sample_rate : MOVE_SAMPLE_RATE;
     /* Legato only means something against a string that is still fretted —
      * held, or let go earlier in this same block. */
@@ -641,7 +641,7 @@ static void begin_note(chonk_t *inst, uint8_t note, float vel) {
          * nothing. No trigger — the string carries on from the energy it has. */
         int idx = held_index(inst, note);
         if (idx >= 0) held_remove_at(inst, idx);
-        if (inst->held_count < CHONK_MAX_HELD) inst->held[inst->held_count++] = note;
+        if (inst->held_count < PLANK_MAX_HELD) inst->held[inst->held_count++] = note;
         inst->gate_count++;
         if (inst->z_gate) *inst->z_gate = 1.0f;
         voice_note_change(inst, (float)note);
@@ -650,7 +650,7 @@ static void begin_note(chonk_t *inst, uint8_t note, float vel) {
          * the string starts somewhere else, render_block sets it moving. */
         int idx = held_index(inst, note);
         if (idx >= 0) held_remove_at(inst, idx);
-        if (inst->held_count < CHONK_MAX_HELD) inst->held[inst->held_count++] = note;
+        if (inst->held_count < PLANK_MAX_HELD) inst->held[inst->held_count++] = note;
         voice_note_on(inst, (float)clamp_note((int)note - inst->pn_slide_in), vel);
         inst->slide_target = note;
         inst->slide_frames = sr * kSlideInDelayMs / 1000;
@@ -662,7 +662,7 @@ static void begin_note(chonk_t *inst, uint8_t note, float vel) {
     inst->pn_style = -1; inst->pn_legato = 0; inst->pn_slide_in = 0; inst->pn_fall = 0;
 }
 
-static void all_notes_off(chonk_t *inst) {
+static void all_notes_off(plank_t *inst) {
     inst->pending_trigger = -1.0f;
     inst->next_up = 0;
     inst->idle_frames = 0;
@@ -689,16 +689,16 @@ static void all_notes_off(chonk_t *inst) {
 /* ======================================================================== *
  *  Presets
  * ======================================================================== */
-static int preset_count(void) { return CHONK_FACTORY_COUNT; }
+static int preset_count(void) { return PLANK_FACTORY_COUNT; }
 
-static void load_preset(chonk_t *inst, int idx) {
-    if (idx < 0 || idx >= CHONK_FACTORY_COUNT) return;
-    const chonk_preset_t *pr = &CHONK_FACTORY[idx];
+static void load_preset(plank_t *inst, int idx) {
+    if (idx < 0 || idx >= PLANK_FACTORY_COUNT) return;
+    const plank_preset_t *pr = &PLANK_FACTORY[idx];
     /* A preset carries the Bass/Mix/EQ/MIDI surface. Upstream's articulation
      * (style, mute, legato) is performance state and is left where the player
      * put it; the switches this port added are part of the patch, so a preset
      * puts them back to their defaults — see reset_on_preset. */
-    for (int i = 0; i < CHONK_PARAM_COUNT; i++) {
+    for (int i = 0; i < PLANK_PARAM_COUNT; i++) {
         if (PARAMS[i].kind == K_TOGGLE || PARAMS[i].kind == K_STYLE) {
             if (PARAMS[i].reset_on_preset) set_value(inst, i, PARAMS[i].def);
             continue;
@@ -708,8 +708,8 @@ static void load_preset(chonk_t *inst, int idx) {
     inst->cur_preset = idx;
 }
 
-static void load_defaults(chonk_t *inst) {
-    for (int i = 0; i < CHONK_PARAM_COUNT; i++) set_value(inst, i, PARAMS[i].def);
+static void load_defaults(plank_t *inst) {
+    for (int i = 0; i < PLANK_PARAM_COUNT; i++) set_value(inst, i, PARAMS[i].def);
     inst->cur_preset = -1;
 }
 
@@ -740,7 +740,7 @@ static const char *kUiHierarchy =
   * knobs need not appear in its own params, so the row can be what you play
   * while the menu stays the string and four doors.
   */
- "\"root\":{\"label\":\"CHONK\","
+ "\"root\":{\"label\":\"PLANK\","
    "\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\","
    "\"knobs\":[\"pickup\",\"bright\",\"tone\",\"thump\",\"sustain\",\"ring\",\"sat\",\"gain\"],"
    "\"params\":["
@@ -763,7 +763,7 @@ static const char *kUiHierarchy =
 static int build_chain_params(char *buf, int len) {
     int n = 0;
     n += snprintf(buf + n, len - n, "[");
-    for (int i = 0; i < CHONK_PARAM_COUNT && n < len - 256; i++) {
+    for (int i = 0; i < PLANK_PARAM_COUNT && n < len - 256; i++) {
         const param_def_t *p = &PARAMS[i];
         if (i) n += snprintf(buf + n, len - n, ",");
         if (p->kind == K_STYLE) {
@@ -807,16 +807,16 @@ static int json_get_number(const char *json, const char *key, float *out) {
     return 0;
 }
 
-static int build_state(chonk_t *inst, char *buf, int buf_len) {
+static int build_state(plank_t *inst, char *buf, int buf_len) {
     int n = snprintf(buf, buf_len, "{\"preset\":%d,\"octave_transpose\":%d",
                      inst->cur_preset, inst->octave_transpose);
-    for (int i = 0; i < CHONK_PARAM_COUNT && n < buf_len - 64; i++)
+    for (int i = 0; i < PLANK_PARAM_COUNT && n < buf_len - 64; i++)
         n += snprintf(buf + n, buf_len - n, ",\"%s\":%.4f", PARAMS[i].key, inst->value[i]);
     n += snprintf(buf + n, buf_len - n, "}");
     return n;
 }
 
-static void restore_state(chonk_t *inst, const char *json) {
+static void restore_state(plank_t *inst, const char *json) {
     float f;
     if (json_get_number(json, "preset", &f) == 0) {
         int idx = (int)f;
@@ -826,15 +826,15 @@ static void restore_state(chonk_t *inst, const char *json) {
     if (json_get_number(json, "octave_transpose", &f) == 0) inst->octave_transpose = (int)f;
     /* After the preset, so a value edited since the preset was picked wins —
      * the slot keeps the sound it was saved with. */
-    for (int i = 0; i < CHONK_PARAM_COUNT; i++)
+    for (int i = 0; i < PLANK_PARAM_COUNT; i++)
         if (json_get_number(json, PARAMS[i].key, &f) == 0) set_value(inst, i, f);
 }
 
 /* ======================================================================== *
  *  v2 entry points
  * ======================================================================== */
-static void resolve_zones(chonk_t *inst) {
-    for (int i = 0; i < CHONK_PARAM_COUNT; i++) {
+static void resolve_zones(plank_t *inst) {
+    for (int i = 0; i < PLANK_PARAM_COUNT; i++) {
         inst->zone_bass[i] = PARAMS[i].zone ? inst->bass_zones.find(PARAMS[i].zone) : nullptr;
         inst->zone_out[i]  = PARAMS[i].zone ? inst->out_zones.find(PARAMS[i].zone) : nullptr;
     }
@@ -861,7 +861,7 @@ static void resolve_zones(chonk_t *inst) {
 }
 
 static void *v2_create_instance(const char *module_dir, const char *json_defaults) {
-    chonk_t *inst = new (std::nothrow) chonk_t();
+    plank_t *inst = new (std::nothrow) plank_t();
     if (!inst) return NULL;
     memset(inst->held, 0, sizeof(inst->held));
     inst->held_count = 0;
@@ -900,17 +900,17 @@ static void *v2_create_instance(const char *module_dir, const char *json_default
 }
 
 static void v2_destroy_instance(void *instance) {
-    chonk_t *inst = (chonk_t *)instance;
+    plank_t *inst = (plank_t *)instance;
     if (inst) delete inst;
 }
 
-static void apply_bend(chonk_t *inst) {
+static void apply_bend(plank_t *inst) {
     float b = clampf(inst->wheel + inst->string_bend, -1.0f, 1.0f);
     if (inst->z_pitchwheel) *inst->z_pitchwheel = (FAUSTFLOAT)b;
 }
 
 /* Slide-in and fall-off run on the clock, a few ms at a time. */
-static void protocol_timers(chonk_t *inst, int frames) {
+static void protocol_timers(plank_t *inst, int frames) {
     if (inst->slide_target >= 0) {
         inst->slide_frames -= frames;
         if (inst->slide_frames <= 0) {
@@ -931,7 +931,7 @@ static void protocol_timers(chonk_t *inst, int frames) {
     }
 }
 
-static void protocol_cc(chonk_t *inst, int cc, int v) {
+static void protocol_cc(plank_t *inst, int cc, int v) {
     float f = (float)v / 127.0f;
     int hi = v >= 64;
     if ((cc >= 20 && cc <= 35) || (cc >= 102 && cc <= 119)) inst->rx_proto++;
@@ -967,7 +967,7 @@ static void protocol_cc(chonk_t *inst, int cc, int v) {
 }
 
 static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) {
-    chonk_t *inst = (chonk_t *)instance;
+    plank_t *inst = (plank_t *)instance;
     if (!inst || len < 2) return;
     (void)source;
     uint8_t status = msg[0] & 0xF0;
@@ -987,7 +987,7 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
             if (note < 0 || note > 127) return;
             float vel = d2 / 127.0f;
 
-            if (note >= CHONK_MIN_NOTE && note <= CHONK_MAX_NOTE) {
+            if (note >= PLANK_MIN_NOTE && note <= PLANK_MAX_NOTE) {
                 if (on) {
                     /* A new note ends a slide in progress — upstream does this
                      * only when something is already held, and so do we. */
@@ -1001,7 +1001,7 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
                     begin_note(inst, (uint8_t)note, vel);
                 } else {
                     if (inst->sustain_pedal) {
-                        if (inst->sustained_count < CHONK_MAX_HELD)
+                        if (inst->sustained_count < PLANK_MAX_HELD)
                             inst->sustained[inst->sustained_count++] = (uint8_t)note;
                         break;
                     }
@@ -1107,7 +1107,7 @@ static void v2_on_midi(void *instance, const uint8_t *msg, int len, int source) 
 }
 
 static void v2_set_param(void *instance, const char *key, const char *val) {
-    chonk_t *inst = (chonk_t *)instance;
+    plank_t *inst = (plank_t *)instance;
     if (!inst || !key || !val) return;
 
     if (strcmp(key, "all_notes_off") == 0) { all_notes_off(inst); return; }
@@ -1139,12 +1139,12 @@ static void v2_set_param(void *instance, const char *key, const char *val) {
 }
 
 static int v2_get_param(void *instance, const char *key, char *buf, int buf_len) {
-    chonk_t *inst = (chonk_t *)instance;
+    plank_t *inst = (plank_t *)instance;
     if (!inst || !key || !buf || buf_len <= 0) return -1;
 
     if (strcmp(key, "ui_hierarchy") == 0) return snprintf(buf, buf_len, "%s", kUiHierarchy);
     if (strcmp(key, "chain_params") == 0) return build_chain_params(buf, buf_len);
-    if (strcmp(key, "name") == 0) return snprintf(buf, buf_len, "CHONK");
+    if (strcmp(key, "name") == 0) return snprintf(buf, buf_len, "PLANK");
     if (strcmp(key, "state") == 0) return build_state(inst, buf, buf_len);
     if (strcmp(key, "preset_count") == 0) return snprintf(buf, buf_len, "%d", preset_count());
     if (strcmp(key, "preset") == 0)
@@ -1152,7 +1152,7 @@ static int v2_get_param(void *instance, const char *key, char *buf, int buf_len)
     if (strcmp(key, "preset_name") == 0) {
         if (inst->cur_preset < 0 || inst->cur_preset >= preset_count())
             return snprintf(buf, buf_len, "Init");
-        return snprintf(buf, buf_len, "%s", CHONK_FACTORY[inst->cur_preset].name);
+        return snprintf(buf, buf_len, "%s", PLANK_FACTORY[inst->cur_preset].name);
     }
     if (strcmp(key, "octave_transpose") == 0)
         return snprintf(buf, buf_len, "%d", inst->octave_transpose);
@@ -1167,7 +1167,7 @@ static int v2_get_param(void *instance, const char *key, char *buf, int buf_len)
     const param_def_t *p = find_param(key);
     if (!p) return -1;   /* NEGATIVE for an unknown key: 0 would claim the value is "" */
     int i = (int)(p - PARAMS);
-    /* What CHONK is playing with: an override if CHONK PLAYER set one, else the
+    /* What PLANK is playing with: an override if PLANK PLAYER set one, else the
      * saved value. "state" saves only the saved value. */
     float v = eff(inst, i);
     if (p->kind == K_TOGGLE) return snprintf(buf, buf_len, "%d", v >= 0.5f ? 1 : 0);
@@ -1182,7 +1182,7 @@ static int v2_get_error(void *instance, char *buf, int buf_len) {
 }
 
 static void v2_render_block(void *instance, int16_t *out_lr, int frames) {
-    chonk_t *inst = (chonk_t *)instance;
+    plank_t *inst = (plank_t *)instance;
     if (!inst || !out_lr || frames <= 0) return;
 
     const int kMax = (int)(sizeof(inst->mono) / sizeof(inst->mono[0]));

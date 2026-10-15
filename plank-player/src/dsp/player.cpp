@@ -1,10 +1,10 @@
 /*
- * CHONK PLAYER — a bass player for CHONK. A Schwung MIDI effect.
+ * PLANK PLAYER — a bass player for PLANK. A Schwung MIDI effect.
  *
- * CHONK is the bass and the mechanics of the hands. PLAYER is the bassist: it
+ * PLANK is the bass and the mechanics of the hands. PLAYER is the bassist: it
  * decides how a player in a genre (its Style) would play what you give it, and
- * tells CHONK through notes plus CHONK's control protocol (the table at the
- * top of CHONK's chonk_plugin.cpp). It never makes sound itself.
+ * tells PLANK through notes plus PLANK's control protocol (the table at the
+ * top of PLANK's plank_plugin.cpp). It never makes sound itself.
  *
  *   Shape    you play; PLAYER shapes it. Your notes keep their timing; the
  *            Style decides finger, pick or slap, stroke direction, which notes
@@ -14,8 +14,8 @@
  *            root it finds in what you hold, the chord tones around it.
  *   Off      notes pass straight through.
  *
- * The Style also sets the feel CHONK plays with (technique, ring, sustain,
- * glide). Those are sent as OVERRIDES: they never change CHONK's saved
+ * The Style also sets the feel PLANK plays with (technique, ring, sustain,
+ * glide). Those are sent as OVERRIDES: they never change PLANK's saved
  * settings, and Mode Off hands them back.
  *
  * Key and tempo come from the host by default and fall back to the manual
@@ -86,7 +86,7 @@ typedef struct midi_fx_api_v1 {
 
 static const host_api_v1_t *g_host = NULL;
 
-/* ---- CHONK's control protocol (chonk_plugin.cpp) ---- */
+/* ---- PLANK's control protocol (plank_plugin.cpp) ---- */
 enum { CC_STROKE = 21, CC_LEGATO_NEXT = 28, CC_GHOST = 31, CC_STYLE_NEXT = 32, CC_TECH = 33,
        CC_SLIDE_IN = 34, CC_FALL = 35, CC_NOTE_MUTE = 102, CC_SUSTAIN = 106, CC_RING = 107,
        CC_GLIDE_MS = 109, CC_FRETS = 112, CC_PICK_DEPTH = 25, CC_CLEAR = 119 };
@@ -98,8 +98,8 @@ enum { TECH_FINGER = 1, TECH_PICK = 2, TECH_SLAP = 3 };
 #define LEGATO_MS     350     /* a hammer-on or slide this soon after the pluck carries ... */
 #define LEGATO_OPEN_MS 1000   /* ... and on an unmuted string, this long after it          */
 #define ALT_RESET_MS  1000    /* a rest this long puts the pick back on a downstroke   */
-#define CHONK_LO      48      /* CHONK's playable window (its C1..G4)                  */
-#define CHONK_HI      91
+#define PLANK_LO      48      /* PLANK's playable window (its C1..G4)                  */
+#define PLANK_HI      91
 
 /* ======================================================================== *
  *  Styles: named settings of the bassist
@@ -107,7 +107,7 @@ enum { TECH_FINGER = 1, TECH_PICK = 2, TECH_SLAP = 3 };
 /* A style WRITES PLAYER's settings, like a preset for the player, so
  * everything it does is visible and editable afterwards. Every style starts
  * from kStyleBase, so switching style resets what the last one set. "Custom"
- * writes nothing. ring/sustain/glide_ms/depth/frets are CHONK's (feel). */
+ * writes nothing. ring/sustain/glide_ms/depth/frets are PLANK's (feel). */
 static const char *kStyleBase =
     "tech=0 stroke=0 register=1 length=90 legato=1 slides=1 mute=0 mute_rule=0 accent=100 "
     "ghost=0 ghost_vel=50 pop_split=64 "
@@ -339,7 +339,7 @@ static int pidx(const char *key) {
     return -1;
 }
 
-/* The feel CHONK is told to play with, as overrides. Technique is the one
+/* The feel PLANK is told to play with, as overrides. Technique is the one
  * PLAYER also shows: it is the player's decision, and it changes how PLAYER
  * plays (strokes for a pick, pops for slap). */
 enum Scale7 { V_PCT, V_ONOFF, V_MS500, V_PCT200, V_TECH };
@@ -349,8 +349,8 @@ static const struct { const char *key; int cc; Scale7 how; } kFeel[] = {
 };
 #define N_FEEL ((int)(sizeof(kFeel) / sizeof(kFeel[0])))
 
-/* A preset can carry the whole rig. The BASS settings go to CHONK as
- * overrides from tick, like the feel. The AMP settings go to CHONK AMP with
+/* A preset can carry the whole rig. The BASS settings go to PLANK as
+ * overrides from tick, like the feel. The AMP settings go to PLANK AMP with
  * the next note after a preset loads: both hosts give an audio effect what a
  * MIDI effect returns when a note arrives (never what it sends from tick).
  * Saved in state as b_<key> and a_<key>; not on PLAYER's pages. */
@@ -413,7 +413,7 @@ typedef struct {
     int      group_active; uint64_t group_start;
     int      next_up;
     uint64_t idle_since;
-    /* the feel the style sends CHONK, and what is still to send */
+    /* the feel the style sends PLANK, and what is still to send */
     int      feel[8];
     uint32_t feel_dirty;
     /* the rig a preset carries (UNSET where it does not say) */
@@ -542,8 +542,8 @@ static int sounding(const player_t *p) {
 static int mute_cc(const player_t *p) { int v = (val(p, "mute") * 127 + 50) / 100; return v < 1 ? 1 : v; }
 
 static int clamp_bass(int n) {
-    while (n < CHONK_LO) n += 12;
-    while (n > CHONK_HI) n -= 12;
+    while (n < PLANK_LO) n += 12;
+    while (n > PLANK_HI) n -= 12;
     return n;
 }
 
@@ -578,10 +578,10 @@ static void drop_down(player_t *p, int note) {
 
 static void shape_note_on(player_t *p, out_t *o, int key, int vel) {
     uint64_t window = (uint64_t)(GROUP_MS * FRAMES_PER_MS);
-    /* Below CHONK's lowest note there is no string: play it an octave up
+    /* Below PLANK's lowest note there is no string: play it an octave up
      * rather than not at all. */
     int note = key;                       /* what sounds; `key` is what was played */
-    while (note < CHONK_LO) note += 12;
+    while (note < PLANK_LO) note += 12;
     /* A bass is one string at a time: of a chord, the LOWEST note plays. A
      * note pressed with the last one is not a new note: if it is lower it
      * takes that one's place, otherwise it is held and silent. */
@@ -618,7 +618,7 @@ static void shape_note_on(player_t *p, out_t *o, int key, int vel) {
         cc(p, o, CC_NOTE_MUTE, muted ? mute_cc(p) : 0);
     } else {
         /* A picked note on a one-string bass stops whatever was sounding —
-         * sent first, so CHONK sees the string let go and plucks again (it
+         * sent first, so PLANK sees the string let go and plucks again (it
          * does not re-pluck under a held note, as upstream does not). */
         for (int i = 0; i < p->ndown; i++) {
             int k = p->down[i];
@@ -729,12 +729,12 @@ static int token_note(const player_t *p, char t) {
     switch (t) {
         case 'R': case 'r': case 'T': case 't': case 'x': case 'X': return r;
         case 'O': case 'o': case 'P': case 'p': return clamp_bass(r + 12);
-        case 'L': case 'l': return r - 5 >= CHONK_LO ? r - 5 : r + 7;
+        case 'L': case 'l': return r - 5 >= PLANK_LO ? r - 5 : r + 7;
         default: break;
     }
     if (t >= '1' && t <= '9') {
         int n = r + degree(p, t - '0');
-        return n > CHONK_HI ? n - 12 : n;
+        return n > PLANK_HI ? n - 12 : n;
     }
     return -1;
 }
@@ -761,7 +761,7 @@ static void play_step(player_t *p, out_t *o, const parsed_t *pp, int64_t step, d
         }
         if (nx < 0) nx = line_root(p);
         note = nx + (t == 'a' ? -1 : 1);
-        if (note < CHONK_LO) note += 2;
+        if (note < PLANK_LO) note += 2;
     } else note = token_note(p, t);
     if (note < 0) return;
 
@@ -799,7 +799,7 @@ static void play_step(player_t *p, out_t *o, const parsed_t *pp, int64_t step, d
     p->last_dead = dead;
     if (legato) {
         sound_on(p, o, note, vel_of(p, base));
-        release_note(p, o, from);                         /* after: CHONK keeps the string */
+        release_note(p, o, from);                         /* after: PLANK keeps the string */
     } else {
         release_all(p, o);
         sound_on(p, o, note, vel_of(p, base));
@@ -1006,7 +1006,7 @@ static int build_params_json(const player_t *p, char *buf, int len) {
 
 /* Pages. Each parameter is on exactly one page. */
 static const struct { const char *id, *name; const char *keys[9]; } kPages[] = {
-    {"root",  "CHONK PLAYER", {"mode", "style", "pattern", "groove", "intensity", "swing", "humanize", "latch", NULL}},
+    {"root",  "PLANK PLAYER", {"mode", "style", "pattern", "groove", "intensity", "swing", "humanize", "latch", NULL}},
     {"song",  "Song",         {"tempo_src", "bpm", "key", "scale", "swing_on", NULL}},
     {"hands", "Hands",        {"tech", "stroke", "register", "length", "legato", "slides", NULL}},
     {"touch", "Touch",        {"mute", "mute_rule", "accent", "ghost", "ghost_vel", "pop_split", NULL}},

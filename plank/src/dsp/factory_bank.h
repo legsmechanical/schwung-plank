@@ -5,18 +5,18 @@
  * in PARAMS[] order; regenerate after any change to PARAMS[] or the .preset
  * files.
  */
-#ifndef CHONK_FACTORY_BANK_H
-#define CHONK_FACTORY_BANK_H
+#ifndef PLANK_FACTORY_BANK_H
+#define PLANK_FACTORY_BANK_H
 
-#define CHONK_FACTORY_PARAMS 28
+#define PLANK_FACTORY_PARAMS 28
 
 typedef struct {
     const char *name;
     const char *desc;
-    float value[CHONK_FACTORY_PARAMS];
-} chonk_preset_t;
+    float value[PLANK_FACTORY_PARAMS];
+} plank_preset_t;
 
-static const chonk_preset_t CHONK_FACTORY[] = {
+static const plank_preset_t PLANK_FACTORY[] = {
     {"J-Bass", "It's like the P-Bass, but a different letter.", {
         68.0f, 100.0f, 50.0f, 0.0f, 40.0000f, 23.2500f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 2.0f, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f, 35.0f, 1.0f, 0.0f, 100.0f, 0.0f
     }},
@@ -46,6 +46,6 @@ static const chonk_preset_t CHONK_FACTORY[] = {
     }},
 };
 
-#define CHONK_FACTORY_COUNT ((int)(sizeof(CHONK_FACTORY) / sizeof(CHONK_FACTORY[0])))
+#define PLANK_FACTORY_COUNT ((int)(sizeof(PLANK_FACTORY) / sizeof(PLANK_FACTORY[0])))
 
-#endif /* CHONK_FACTORY_BANK_H */
+#endif /* PLANK_FACTORY_BANK_H */
