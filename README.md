@@ -147,6 +147,27 @@ On-device help covers all of the above (Shift+Vol+Menu → Help → Modules).
 
 ---
 
+## CHONK PLAYER's control protocol
+
+CHONK PLAYER (a separate MIDI effect) plays CHONK the way a bass player would,
+through CCs sent just before each note. With none sent, CHONK plays exactly as
+it does by hand.
+
+**Per note** (used up by the next note-on): 21 stroke (1-63 down, 64-127 up),
+31 dead note, 102 palm-mute depth, 32 style (1 Finger, 2 Pick, 3 Slap),
+28 hammer-on (1-63) or slide (64-127) from the note before, 34 slide in from
+N semitones below, 35 fall off on release. **State:** 30 string bend.
+
+**Feel** — an override of a setting, never saved; turning the knob yourself
+takes it back, CC 119 clears them all, and the screen shows what is playing:
+20 pickup, 105 tone, 116 brightness, 118 strike, 117 thump, 106 sustain,
+107 ring, 109 glide time, 22 mute, 33 style, 24 alt pick, 25 pick depth,
+113 legato, 111 glide, 112 frets.
+
+A release and a new press inside one audio block now re-pluck (upstream's
+edge-detected trigger never saw the zone at 0, so a sequenced repeat at one
+velocity was silent).
+
 ## Behaviours that read as broken knobs
 
 Both are upstream's design, and both were measured rather than assumed:
