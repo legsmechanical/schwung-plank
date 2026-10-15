@@ -1,0 +1,413 @@
+{
+  "id": "chonk-player",
+  "name": "CHONK PLAYER",
+  "abbrev": "CPLR",
+  "version": "0.0.1",
+  "description": "A bass player for CHONK. Shape mode plays what you play the way a genre's bassist would (finger, pick or slap, muting, ghosts, hammer-ons and slides); Pattern mode plays a bass line from a held chord — rock, punk, post-punk, metal, Motown, funk, slap, disco, reggae, dub, blues, walking jazz, bossa, house, hip-hop. Key and tempo from the host.",
+  "author": "legsmechanical",
+  "license": "GPL-3.0-or-later",
+  "dsp": "dsp.so",
+  "api_version": 1,
+  "capabilities": {
+    "chainable": true,
+    "component_type": "midi_fx",
+    "ui_hierarchy": {
+      "modes": null,
+      "levels": {
+        "presets": {
+          "name": "Presets",
+          "label": "Preset",
+          "list_param": "preset",
+          "count_param": "preset_count",
+          "name_param": "preset_name"
+        },
+        "root": {
+          "label": "CHONK PLAYER",
+          "params": [
+            {
+              "key": "mode",
+              "name": "Mode",
+              "type": "enum",
+              "options": [
+                "Off",
+                "Shape",
+                "Pattern"
+              ],
+              "default": 2
+            },
+            {
+              "key": "style",
+              "name": "Style",
+              "type": "enum",
+              "options": [
+                "Natural",
+                "Literal",
+                "Root Rock",
+                "Punk",
+                "Hardcore",
+                "Post-Punk",
+                "Motorik",
+                "New Wave",
+                "Goth",
+                "Indie",
+                "Garage",
+                "Gallop",
+                "Doom",
+                "Thrash",
+                "Motown",
+                "Stax",
+                "Funk",
+                "Slap",
+                "Disco",
+                "Afrobeat",
+                "Minneapolis",
+                "One Drop",
+                "Dub",
+                "Ska",
+                "Blues",
+                "Country",
+                "Walking",
+                "Bossa",
+                "Tumbao",
+                "House",
+                "Hip-Hop",
+                "Custom"
+              ],
+              "default": 0
+            },
+            {
+              "key": "pattern",
+              "name": "Pattern",
+              "type": "enum",
+              "options": [
+                "1A",
+                "1B",
+                "1C",
+                "1D",
+                "2A",
+                "2B",
+                "2C",
+                "2D",
+                "3A",
+                "3B",
+                "3C",
+                "3D",
+                "4A",
+                "4B",
+                "4C",
+                "4D"
+              ],
+              "default": 0
+            },
+            {
+              "key": "groove",
+              "name": "Groove",
+              "type": "string"
+            },
+            {
+              "key": "intensity",
+              "name": "Intensity",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "swing",
+              "name": "Swing",
+              "type": "int",
+              "min": 0,
+              "max": 75,
+              "default": 0,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "humanize",
+              "name": "Humanize",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 30,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "latch",
+              "name": "Latch",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ],
+              "default": 0
+            },
+            {
+              "level": "presets",
+              "label": "Presets"
+            },
+            {
+              "level": "song",
+              "label": "Song"
+            },
+            {
+              "level": "hands",
+              "label": "Hands"
+            },
+            {
+              "level": "touch",
+              "label": "Touch"
+            }
+          ],
+          "knobs": [
+            "mode",
+            "style",
+            "pattern",
+            "groove",
+            "intensity",
+            "swing",
+            "humanize",
+            "latch"
+          ]
+        },
+        "song": {
+          "name": "Song",
+          "params": [
+            {
+              "key": "tempo_src",
+              "name": "Tempo From",
+              "type": "enum",
+              "options": [
+                "Host",
+                "Manual"
+              ],
+              "default": 0
+            },
+            {
+              "key": "bpm",
+              "name": "Tempo",
+              "type": "int",
+              "min": 40,
+              "max": 240,
+              "default": 120,
+              "step": 1,
+              "unit": "bpm"
+            },
+            {
+              "key": "key",
+              "name": "Key",
+              "type": "enum",
+              "options": [
+                "Host",
+                "Off",
+                "C",
+                "C#",
+                "D",
+                "D#",
+                "E",
+                "F",
+                "F#",
+                "G",
+                "G#",
+                "A",
+                "A#",
+                "B"
+              ],
+              "default": 0
+            },
+            {
+              "key": "scale",
+              "name": "Scale",
+              "type": "enum",
+              "options": [
+                "Major",
+                "Minor",
+                "Dorian",
+                "Phrygian",
+                "Lydian",
+                "Mixolydian",
+                "Locrian",
+                "Harmonic Minor",
+                "Melodic Minor",
+                "Pentatonic Major",
+                "Pentatonic Minor",
+                "Blues",
+                "Whole Tone",
+                "Diminished"
+              ],
+              "default": 0
+            },
+            {
+              "key": "swing_on",
+              "name": "Swing On",
+              "type": "enum",
+              "options": [
+                "16ths",
+                "8ths"
+              ],
+              "default": 0
+            }
+          ],
+          "knobs": [
+            "tempo_src",
+            "bpm",
+            "key",
+            "scale",
+            "swing_on"
+          ]
+        },
+        "hands": {
+          "name": "Hands",
+          "params": [
+            {
+              "key": "tech",
+              "name": "Technique",
+              "type": "enum",
+              "options": [
+                "Finger",
+                "Pick",
+                "Slap"
+              ],
+              "default": 0
+            },
+            {
+              "key": "stroke",
+              "name": "Picking",
+              "type": "enum",
+              "options": [
+                "Alternate",
+                "Down Only",
+                "Beat 8ths",
+                "Beat 16ths"
+              ],
+              "default": 0
+            },
+            {
+              "key": "register",
+              "name": "Register",
+              "type": "enum",
+              "options": [
+                "As Played",
+                "Low",
+                "Deep",
+                "Mid"
+              ],
+              "default": 1
+            },
+            {
+              "key": "length",
+              "name": "Note Length",
+              "type": "int",
+              "min": 10,
+              "max": 100,
+              "default": 90,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "legato",
+              "name": "Legato",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ],
+              "default": 1
+            },
+            {
+              "key": "slides",
+              "name": "Slides",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ],
+              "default": 1
+            }
+          ],
+          "knobs": [
+            "tech",
+            "stroke",
+            "register",
+            "length",
+            "legato",
+            "slides"
+          ]
+        },
+        "touch": {
+          "name": "Touch",
+          "params": [
+            {
+              "key": "mute",
+              "name": "Palm Mute",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 0,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "mute_rule",
+              "name": "Mute Rule",
+              "type": "enum",
+              "options": [
+                "None",
+                "All Notes",
+                "Weak Notes"
+              ],
+              "default": 0
+            },
+            {
+              "key": "accent",
+              "name": "Accent Vel",
+              "type": "int",
+              "min": 1,
+              "max": 127,
+              "default": 100,
+              "step": 1
+            },
+            {
+              "key": "ghost",
+              "name": "Ghosts",
+              "type": "enum",
+              "options": [
+                "Off",
+                "On"
+              ],
+              "default": 0
+            },
+            {
+              "key": "ghost_vel",
+              "name": "Ghost Vel",
+              "type": "int",
+              "min": 1,
+              "max": 127,
+              "default": 50,
+              "step": 1
+            },
+            {
+              "key": "pop_split",
+              "name": "Pop Above",
+              "type": "int",
+              "min": 0,
+              "max": 127,
+              "default": 64,
+              "step": 1
+            }
+          ],
+          "knobs": [
+            "mute",
+            "mute_rule",
+            "accent",
+            "ghost",
+            "ghost_vel",
+            "pop_split"
+          ]
+        }
+      }
+    }
+  }
+}
