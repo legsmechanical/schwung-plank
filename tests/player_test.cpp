@@ -1,0 +1,260 @@
+/* Native tests for CHONK PLAYER: drive it with a mock transport and check the
+ * MIDI it sends — when, what, and in what order. */
+#include "../src/dsp/player.cpp"
+#include <vector>
+#include <string>
+
+static int g_info_ok = 0; static int g_info_root = -1; static char g_info_scale[24] = "";
+extern "C" int schwung_move_info(move_info_t *out, size_t cap) {
+    if (!g_info_ok) return 0;
+    memset(out, 0, cap); out->size = sizeof(move_info_t); out->version = 1; out->valid = 1;
+    out->root_note = (int8_t)g_info_root; strncpy(out->scale, g_info_scale, sizeof out->scale - 1);
+    return 1;
+}
+
+struct Ev { double beat; uint8_t s, a, b; };
+static midi_fx_api_v1_t *api; static void *inst; static int fails = 0, checks = 0;
+static double g_beat = -1.0; static double g_bpm = 120.0; static double g_clock = 0.0;
+static std::vector<Ev> evs;
+static host_api_v1_t host;
+
+static void check(bool ok, const char *what) { checks++; printf("%s  %s\n", ok ? "ok  " : "FAIL", what); if (!ok) fails++; }
+static void fresh(bool transport = true) {
+    if (inst) api->destroy_instance(inst);
+    inst = api->create_instance(NULL, NULL); evs.clear();
+    g_beat = transport ? 0.0 : -1.0; g_clock = 0.0;
+}
+static void send(uint8_t s, uint8_t a, uint8_t b) {
+    uint8_t in[3] = {s, a, b}, out[16][3]; int lens[16];
+    int n = api->process_midi(inst, in, 3, out, lens, 16);
+    for (int i = 0; i < n; i++) evs.push_back({g_beat < 0 ? g_clock : g_beat, out[i][0], out[i][1], out[i][2]});
+}
+static void run(double beats) {
+    double per_block = 128.0 / 44100.0 * g_bpm / 60.0;
+    for (double b = 0; b < beats; b += per_block) {
+        uint8_t out[16][3]; int lens[16];
+        int n = api->tick(inst, 128, 44100, out, lens, 16);
+        if (n > 16) { printf("FAIL  more than 16 messages in one block\n"); fails++; }
+        for (int i = 0; i < n; i++) evs.push_back({g_beat < 0 ? g_clock : g_beat, out[i][0], out[i][1], out[i][2]});
+        if (g_beat >= 0) g_beat += per_block;
+        g_clock += per_block;
+    }
+}
+static std::vector<Ev> ons() { std::vector<Ev> v; for (auto &e : evs) if ((e.s & 0xF0) == 0x90 && e.b > 0) v.push_back(e); return v; }
+static int count(uint8_t st, int a = -1, int b = -1) {
+    int n = 0; for (auto &e : evs) if ((e.s & 0xF0) == st && (a < 0 || e.a == a) && (b < 0 || e.b == b)) n++; return n;
+}
+static int last_cc(int num) { int v = -1; for (auto &e : evs) if ((e.s & 0xF0) == 0xB0 && e.a == num) v = e.b; return v; }
+static void chord_on(std::vector<int> c, int vel = 100) { for (int n : c) send(0x90, (uint8_t)n, (uint8_t)vel); }
+static void chord_off(std::vector<int> c) { for (int n : c) send(0x80, (uint8_t)n, 0); }
+static bool balanced() {
+    int on[128] = {0};
+    for (auto &e : evs) { if ((e.s & 0xF0) == 0x90 && e.b > 0) on[e.a]++; if ((e.s & 0xF0) == 0x80) on[e.a] = 0; }
+    for (int i = 0; i < 128; i++) if (on[i]) return false;
+    return true;
+}
+/* The most notes ever sounding at once (a bass: 1, or 2 for a beat of legato). */
+static int max_poly() {
+    int on[128] = {0}, cur = 0, mx = 0;
+    for (auto &e : evs) {
+        if ((e.s & 0xF0) == 0x90 && e.b > 0) { if (!on[e.a]) cur++; on[e.a] = 1; }
+        if ((e.s & 0xF0) == 0x80 && on[e.a]) { on[e.a] = 0; cur--; }
+        if (cur > mx) mx = cur;
+    }
+    return mx;
+}
+static std::string gp(const char *k) { char b[65536]; int n = api->get_param(inst, k, b, sizeof b); return n < 0 ? "<err>" : std::string(b); }
+
+int main() {
+    memset(&host, 0, sizeof host); host.sample_rate = 44100;
+    host.get_beat_position = []() -> double { return g_beat; };
+    api = move_midi_fx_init(&host);
+    const std::vector<int> E = {52, 56, 59}, C = {48, 52, 55}, Cm = {48, 51, 55};
+
+    /* ---- Root Rock 1A: root 8ths on the transport, placed low ---- */
+    fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); api->set_param(inst, "intensity", "100");
+    chord_on(E); run(2.0);
+    auto o = ons();
+    bool eighths = o.size() >= 4; for (size_t i = 1; i < o.size(); i++) if (fabs(o[i].beat - o[i - 1].beat - 0.5) > 0.03) eighths = false;
+    check(eighths, "Root Rock 1A: a note every eighth, on the transport");
+    bool roots = !o.empty(); for (auto &e : o) if (e.a != 52) roots = false;
+    check(roots, "... every one the root, E on the bottom string (52)");
+    check(max_poly() == 1, "... one note at a time");
+    check(last_cc(CC_TECH) == TECH_PICK, "... and CHONK is told the style's technique (a pick)");
+    chord_off(E); run(0.5);
+    size_t after = evs.size(); run(1.0);
+    check(balanced() && evs.size() == after, "letting go stops it, and every note is released");
+
+    /* ---- Register: C held anywhere plays C on the bottom string's reach ---- */
+    fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on({72, 76, 79}); run(1.0);
+    check(!ons().empty() && ons()[0].a == 60, "Register Low: a C chord high up is played from C (60)");
+    fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); api->set_param(inst, "register", "As Played"); chord_on({72, 76, 79}); run(1.0);
+    check(!ons().empty() && ons()[0].a == 72, "Register As Played: the lowest held note itself");
+    fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on({55, 60, 64}); run(1.0);
+    check(!ons().empty() && ons()[0].a == 55, "a slash chord (G under C) is played from its bass note");
+
+    /* ---- Punk: every stroke down; Intensity 0 thins the weak notes ---- */
+    fresh(); api->set_param(inst, "pattern", "Punk: 1A Downpicked 8ths"); api->set_param(inst, "intensity", "100"); chord_on(E); run(4.0);
+    check(count(0xB0, CC_STROKE, 127) == 0 && count(0xB0, CC_STROKE, 1) >= 4, "Punk: every note a downstroke");
+    size_t all = ons().size();
+    fresh(); api->set_param(inst, "pattern", "Punk: 1A Downpicked 8ths"); api->set_param(inst, "intensity", "0"); chord_on(E); run(4.0);
+    check(ons().size() < all && ons().size() >= 2, "Intensity 0 drops the weak notes, keeps the accents");
+    fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on(E); run(2.0);
+    check(count(0xB0, CC_STROKE, 127) >= 1 && count(0xB0, CC_STROKE, 1) >= 1, "Alternate picking: down and up strokes");
+    fresh(); api->set_param(inst, "pattern", "Funk: 1A On the One"); chord_on(E); run(2.0);
+    check(count(0xB0, CC_STROKE) == 0, "fingers send no strokes");
+
+    /* ---- Chord degrees: what is held, else the key, else a default ---- */
+    fresh(); api->set_param(inst, "pattern", "Walking: 1A Walking"); chord_on(Cm); run(2.0);
+    o = ons();
+    check(o.size() >= 2 && o[0].a == 60 && o[1].a == 63, "Walking over C minor: root then its MINOR third (held)");
+    fresh(); api->set_param(inst, "pattern", "Walking: 1A Walking"); api->set_param(inst, "key", "Off"); chord_on({48}); run(2.0);
+    o = ons();
+    check(o.size() >= 2 && o[1].a == 64, "... over a lone C with no key: a major third");
+    fresh(); api->set_param(inst, "pattern", "Walking: 1A Walking"); api->set_param(inst, "key", "C"); api->set_param(inst, "scale", "Minor");
+    chord_on({48}); run(2.0);
+    o = ons();
+    check(o.size() >= 2 && o[1].a == 63, "... in C minor: the key's third");
+    fresh(); api->set_param(inst, "pattern", "Walking: 1A Walking"); chord_on(C); run(4.5);
+    o = ons();
+    /* R 3 5 a | 8 ...: the approach on beat 4 is a half step under the octave */
+    check(o.size() >= 5 && o[3].a == 71 && o[4].a == 72, "a chromatic approach leads into the next note (B into C)");
+    check(fabs(o[1].beat - o[0].beat - 1.0) < 0.03, "Walking: quarter notes");
+
+    /* ---- Funk: dead notes, short notes, a hammer-on ---- */
+    fresh(); api->set_param(inst, "pattern", "Funk: 1A On the One"); api->set_param(inst, "intensity", "100"); chord_on(E); run(4.0);
+    check(count(0xB0, CC_GHOST, 127) >= 2, "Funk: dead notes are sent as ghosts");
+    check(last_cc(CC_TECH) == TECH_FINGER, "Funk: fingers");
+    {   /* Note Length 55: the root on the one stops before the next note */
+        double on1 = -1, off1 = -1, next = -1;
+        for (auto &e : evs) {
+            if ((e.s & 0xF0) == 0x90 && e.b > 0) { if (on1 < 0) on1 = e.beat; else if (next < 0) next = e.beat; }
+            if ((e.s & 0xF0) == 0x80 && on1 >= 0 && off1 < 0) off1 = e.beat;
+        }
+        check(off1 > on1 && off1 < next - 0.05, "Funk: Note Length lets go before the next note");
+    }
+    fresh(); api->set_param(inst, "pattern", "Funk: 3B Syncopated Ghosts"); api->set_param(inst, "intensity", "100"); chord_on(E); run(4.0);
+    {
+        bool order = false;
+        for (size_t i = 0; i + 2 < evs.size(); i++)
+            if ((evs[i].s & 0xF0) == 0xB0 && evs[i].a == CC_LEGATO_NEXT && evs[i].b == 1) {
+                size_t j = i + 1; while (j < evs.size() && (evs[j].s & 0xF0) == 0xB0) j++;
+                if (j + 1 < evs.size() && (evs[j].s & 0xF0) == 0x90 && (evs[j + 1].s & 0xF0) == 0x80) order = true;
+            }
+        check(order, "a hammer-on: CC 28, the new note, THEN the old one let go");
+    }
+    check(max_poly() <= 2, "... never more than the two notes of a hammer");
+
+    /* ---- Slap: technique, pops ---- */
+    fresh(); api->set_param(inst, "pattern", "Slap: 1A Thumb-Pop Octaves"); chord_on(E); run(2.0);
+    check(last_cc(CC_TECH) == TECH_SLAP, "Slap: CHONK is told to slap");
+    bool pops = false; for (auto &e : ons()) if (e.a == 64 && e.b == 127) pops = true;
+    check(pops, "... the octave is popped (as hard as the hand goes)");
+
+    /* ---- Slides and fall-offs ---- */
+    fresh(); api->set_param(inst, "pattern", "Hip-Hop: 3A Slide Sub"); chord_on(E); run(4.0);
+    check(count(0xB0, CC_LEGATO_NEXT, 64) >= 1, "Hip-Hop 3A: a slide up to the octave");
+    fresh(); api->set_param(inst, "pattern", "Hip-Hop: 3A Slide Sub"); api->set_param(inst, "slides", "Off"); chord_on(E); run(4.0);
+    check(count(0xB0, CC_LEGATO_NEXT, 64) == 0, "... Slides Off plays it without");
+    fresh(); api->set_param(inst, "pattern", "Funk: 4A Slinky"); chord_on(E); run(4.0);
+    check(count(0xB0, CC_FALL, 127) >= 1, "Funk 4A: a fall-off");
+
+    /* ---- Style and Pattern: codes, groove names, bar quantize ---- */
+    fresh(); api->set_param(inst, "style", "Disco");
+    check(gp("pattern") == "1A" && gp("groove") == "Octaves", "Style brings its first pattern (code + Groove)");
+    api->set_param(inst, "pattern", "4D");
+    check(gp("pattern") == "1A", "a code the style lacks is stepped past (and wraps)");
+    api->set_param(inst, "pattern", "2A");
+    check(gp("groove") == "Synco Octaves", "Groove reads the pattern's name");
+    fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on(E); run(1.0);
+    api->set_param(inst, "pattern", "Root Rock: 3A Driving Octaves");
+    size_t m = evs.size(); run(2.75);
+    bool still = true; for (size_t i = m; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0 && evs[i].beat < 3.95 && evs[i].a != 52) still = false;
+    check(still, "a new pattern waits for the bar line");
+    m = evs.size(); run(1.0);
+    bool oct = false; for (size_t i = m; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].a == 64) oct = true;
+    check(oct, "... and plays from it");
+
+    /* ---- Every pattern: plays, stays in CHONK's range, lets go ---- */
+    {
+        int bad_range = 0, bad_bal = 0, silent = 0, bad_poly = 0;
+        for (int i = 0; i < N_PATTERNS; i++) {
+            fresh();
+            char full[96]; snprintf(full, sizeof full, "%s: %s", kPatterns[i].style, kPatterns[i].name);
+            api->set_param(inst, "pattern", full);
+            api->set_param(inst, "intensity", "100");
+            chord_on({45, 48, 52, 55});     /* Am7 */
+            run(8.0); chord_off({45, 48, 52, 55}); run(1.0);
+            if (ons().empty()) { silent++; printf("        silent: %s\n", full); }
+            for (auto &e : ons()) if (e.a < CHONK_LO || e.a > CHONK_HI) { bad_range++; printf("        out of range %d: %s\n", e.a, full); break; }
+            if (!balanced()) { bad_bal++; printf("        unbalanced: %s\n", full); }
+            if (max_poly() > 2) { bad_poly++; printf("        poly %d: %s\n", max_poly(), full); }
+        }
+        char what[96]; snprintf(what, sizeof what, "all %d patterns play, in range, mono, and let go", N_PATTERNS);
+        check(!bad_range && !bad_bal && !silent && !bad_poly, what);
+    }
+
+    /* ---- Shape ---- */
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Funk"); run(0.1);
+    chord_on(C); run(0.25);
+    o = ons();
+    check(o.size() == 1 && o[0].a == 48, "Shape: a chord plays its lowest note only");
+    chord_off(C); run(0.25); evs.clear();
+    send(0x90, 52, 100); run(0.5); send(0x90, 54, 100); run(0.25); send(0x80, 52, 0); run(0.25);
+    check(count(0xB0, CC_LEGATO_NEXT, 1) == 1, "Shape: a note played over a held one a step away is hammered");
+    send(0x90, 59, 100); run(0.25); send(0x80, 54, 0); run(0.25);
+    check(count(0xB0, CC_LEGATO_NEXT, 64) == 1, "... a fifth away, slid");
+    send(0x80, 59, 0); run(0.25);
+    send(0x90, 52, 30); run(0.25); send(0x80, 52, 0); run(0.25);
+    check(count(0xB0, CC_GHOST, 127) == 1, "... a soft note is a dead note (Ghosts)");
+    check(balanced(), "... and everything is let go");
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Slap"); run(0.1);
+    send(0x90, 72, 90); run(0.25); send(0x80, 72, 0); send(0x90, 52, 90); run(0.25); send(0x80, 52, 0); run(0.1);
+    o = ons();
+    check(o.size() == 2 && o[0].b == 120 && o[1].b == 90, "Shape Slap: high notes popped, low ones thumbed");
+    api->set_param(inst, "mode", "Off"); evs.clear(); run(0.1);
+    check(count(0xB0, CC_CLEAR) == 1, "Mode Off hands CHONK its own settings back (CC 119)");
+    send(0x90, 50, 99);
+    check(evs.size() == 2 && evs.back().a == 50 && evs.back().b == 99, "... and passes notes straight through");
+
+    /* ---- Presets ---- */
+    fresh();
+    check(atoi(gp("preset_count").c_str()) == N_PRESETS && N_PRESETS >= 30, "the built-in presets are served");
+    {
+        int bad = 0;
+        for (int k = 0; k < N_PRESETS; k++) {
+            api->set_param(inst, "preset", kPresets[k].name);
+            std::string st = gp("state");
+            char want[96]; snprintf(want, sizeof want, "\"prs\":\"%s\"", kPresets[k].name);
+            if (st.find(want) == std::string::npos || gp("preset_name") != kPresets[k].name) { bad++; printf("        preset did not load: %s\n", kPresets[k].name); }
+            const char *q = strstr(kPresets[k].state, "\"pat\":\"");
+            std::string pat(q + 7, strchr(q + 7, '"'));
+            if (gp("pattern") + " " + gp("groove") != pat) { bad++; printf("        preset %s plays %s %s\n", kPresets[k].name, gp("pattern").c_str(), gp("groove").c_str()); }
+        }
+        check(!bad, "every preset loads its style and pattern");
+    }
+    fresh(); api->set_param(inst, "preset", "Dub Pressure"); run(0.1);
+    check(last_cc(105) == (20 * 127 + 50) / 100, "a preset sets the bass (CHONK's tone, as an override)");
+    evs.clear(); chord_on(E);
+    check(count(0xB0, 85, 5) == 1 && count(0xB0, 14, 3) == 1, "... and the amp with the next note (voice Sub, 1x15)");
+    evs.clear(); chord_off(E); chord_on(E);
+    check(count(0xB0, 85) == 0, "... once");
+
+    /* ---- State ---- */
+    fresh(); api->set_param(inst, "style", "Motown"); api->set_param(inst, "pattern", "2A"); api->set_param(inst, "length", "70");
+    std::string st = gp("state");
+    fresh(); api->set_param(inst, "state", st.c_str());
+    check(gp("style") == std::to_string(style_by_name("Motown")) && gp("groove") == "Two-Feel" && gp("length") == "70",
+          "state round-trips style, pattern and an edit after them");
+
+    /* ---- Free-running, no transport ---- */
+    fresh(false); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on(E); run(2.0);
+    check(ons().size() >= 3, "with no transport it runs on its own clock");
+
+    /* ---- The pages ---- */
+    std::string h = gp("ui_hierarchy");
+    check(h.find("\"presets\"") != std::string::npos && h.find("\"touch\"") != std::string::npos, "pages: presets, song, hands, touch");
+
+    printf("\n%d checks, %d failed\n", checks, fails);
+    return fails ? 1 : 0;
+}

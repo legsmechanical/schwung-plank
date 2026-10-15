@@ -1,0 +1,151 @@
+{
+ "title": "CHONK PLAYER",
+ "children": [
+  {
+   "title": "Overview",
+   "lines": [
+    "A bass player for",
+    "CHONK. Put it in",
+    "front of CHONK.",
+    "",
+    "Mode Shape: you",
+    "play, it plays it",
+    "the way the Style",
+    "would.",
+    "Mode Pattern: hold a",
+    "chord, it plays a",
+    "bass line for it.",
+    "Mode Off: notes pass",
+    "straight through."
+   ]
+  },
+  {
+   "title": "Styles",
+   "lines": [
+    "Rock, punk, post-",
+    "punk, goth, metal,",
+    "Motown, funk, slap,",
+    "disco, reggae, dub,",
+    "blues, country,",
+    "walking, bossa,",
+    "house, hip-hop.",
+    "A style sets finger",
+    "pick or slap, note",
+    "length, muting and",
+    "the bass's feel."
+   ]
+  },
+  {
+   "title": "Patterns",
+   "lines": [
+    "Each style has its",
+    "own lines:",
+    "1A 1B 1C = groove 1,",
+    "A main, B busier,",
+    "C sparser, D a",
+    "break. Groove shows",
+    "its name.",
+    "",
+    "The lowest note you",
+    "hold is the root.",
+    "Hold the chord and",
+    "its 3rd and 7th are",
+    "used; else the key's",
+    "",
+    "A change while it",
+    "plays waits for the",
+    "next bar."
+   ]
+  },
+  {
+   "title": "Presets",
+   "lines": [
+    "Presets page: a",
+    "whole rig. Style,",
+    "pattern, the bass",
+    "and CHONK AMP's",
+    "sound.",
+    "",
+    "The amp changes with",
+    "the first note you",
+    "play after loading."
+   ]
+  },
+  {
+   "title": "Controls",
+   "children": [
+    {
+     "title": "Main",
+     "lines": [
+      "Intensity: below 50",
+      "thins weak notes,",
+      "above it walks into",
+      "the next bar.",
+      "Swing, Humanize.",
+      "Latch: keeps playing",
+      "after you let go."
+     ]
+    },
+    {
+     "title": "Song",
+     "lines": [
+      "Tempo From: Host or",
+      "Manual.",
+      "Key: Host follows",
+      "the set's key; or",
+      "pick one. Used for",
+      "3rds and 7ths the",
+      "chord doesn't give."
+     ]
+    },
+    {
+     "title": "Hands",
+     "lines": [
+      "Technique: Finger,",
+      "Pick, Slap.",
+      "Picking: Alternate,",
+      "Down Only, Beat",
+      "8ths, Beat 16ths.",
+      "Register: where the",
+      "root sits. Low = E",
+      "string, Deep = 5-",
+      "string, Mid = up the",
+      "neck.",
+      "Note Length,",
+      "Legato, Slides."
+     ]
+    },
+    {
+     "title": "Touch",
+     "lines": [
+      "Palm Mute depth and",
+      "Mute Rule: all or",
+      "weak notes.",
+      "Accent Vel.",
+      "Ghosts: soft notes",
+      "are dead notes.",
+      "Pop Above: in Shape",
+      "with Slap, notes",
+      "from here up are",
+      "popped."
+     ]
+    }
+   ]
+  },
+  {
+   "title": "dAVEBOx",
+   "lines": [
+    "Use Position Post.",
+    "",
+    "dAVEBOx records",
+    "notes, not CCs. In",
+    "Pre, a recording",
+    "loses the slides,",
+    "ghosts and mutes.",
+    "In Post they are",
+    "played fresh each",
+    "time."
+   ]
+  }
+ ]
+}
