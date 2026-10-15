@@ -113,8 +113,10 @@ int main(int argc, char **argv) {
         check(band_db(b, 1500, 5000) - band_db(a, 1500, 5000) > 3, w);
         base(voices[v]); api->set_param(inst, "mid", "0"); a = run(chord(2.0));
         base(voices[v]); api->set_param(inst, "mid", "100"); b = run(chord(2.0));
-        snprintf(w, sizeof w, "%s: Mid moves the middle (%.1f dB)", voices[v], band_db(b, 300, 1200) - band_db(a, 300, 1200));
-        check(band_db(b, 300, 1200) - band_db(a, 300, 1200) > 2, w);
+        /* SansAmp's Mid knob is the pedal's Presence: a high-mid control */
+        double mlo = v == 3 ? 1200 : 300, mhi = v == 3 ? 4000 : 1200;
+        snprintf(w, sizeof w, "%s: Mid moves the %s (%.1f dB)", voices[v], v == 3 ? "presence" : "middle", band_db(b, mlo, mhi) - band_db(a, mlo, mhi));
+        check(band_db(b, mlo, mhi) - band_db(a, mlo, mhi) > 2, w);
     }
     /* Blend: the amp's lows crossfade to a clean DI's. At 0 the amp is as it
      * was; the top never moves; nothing cancels on the way across; and a

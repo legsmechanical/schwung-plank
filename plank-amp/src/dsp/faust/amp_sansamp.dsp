@@ -7,7 +7,7 @@
 //
 // The pedal's knobs on the amp's: Gain is Drive, Bass and Treble are its
 // Bass and Treble, Mid is its Presence (a high-mid control on the real pedal).
-// Pregain at the plug-in's default (1.0), its own Blend all the way to
+// Pregain at the plug-in's maximum (2.0: a hot bass into the pedal), its own Blend all the way to
 // the drive and Level fixed: the amp's Blend
 // and Level do those jobs, and the trim matches its loudness to the others.
 import("stdfaust.lib");
@@ -18,4 +18,8 @@ bassK = vslider(".amp.tonestack.Bass", 0.5, 0, 1, 0.01);
 midK = vslider(".amp.tonestack.Middle", 0.5, 0, 1, 0.01);
 trebK = vslider(".amp.tonestack.Treble", 0.5, 0, 1, 0.01);
 
-process = b21.bass21(1.0, 0.5, 1.0, midK : si.smoo, gainK : si.smoo, bassK : si.smoo, trebK : si.smoo);
+process = b21.bass21(2.0, 0.5, 1.0, midK : si.smoo, gainK : si.smoo, bassK : si.smoo, trebK : si.smoo)
+        : *(ba.db2linear(0 - (gainK - 0.5) * sansMakeup));
+// Drive turns the pedal up as well as dirtier; this pulls it back by the
+// measured amount (tools/voice_map) so Gain stays a drive knob.
+sansMakeup = 4.7;

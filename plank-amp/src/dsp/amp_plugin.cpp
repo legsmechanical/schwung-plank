@@ -74,7 +74,7 @@ static const char *kCabOpts[] = {"DI", "8x10", "4x10", "1x15"};
  * change of character, not of loudness: measured with tests/amp_test's PLANK
  * line at Gain 50, the 4x10, flat EQ, Blend 0, Comp 0, to about -18 dBFS RMS
  * (scripts/test.sh calibrate). */
-static const float kVoiceTrimDb[N_VOICES] = {12.9f, -2.5f, 3.3f, 2.0f, -10.0f, 14.3f};
+static const float kVoiceTrimDb[N_VOICES] = {12.9f, -2.5f, -3.0f, -0.4f, -6.8f, 14.3f};
 
 enum Kind { K_ENUM, K_NUM };
 typedef struct {
@@ -223,7 +223,7 @@ static inline float biquad(const bq_t *q, float *z, float x) {
 typedef struct { float sign; int delay; float fc[3]; } phase_fit_t;
 #include "phase_fit.h"
 
-static const float kDiMatchDb[N_VOICES] = {6.5f, 6.7f, 2.9f, 7.3f, 6.5f, 7.2f};
+static const float kDiMatchDb[N_VOICES] = {6.0f, 6.2f, 2.3f, 7.4f, 6.5f, 6.9f};
 
 static void set_value(amp_t *a, int i, float v) {
     const param_def_t *p = &PARAMS[i];

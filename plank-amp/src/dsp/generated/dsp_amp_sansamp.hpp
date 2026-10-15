@@ -84,6 +84,7 @@ class DSP_Amp_sansamp : public dsp {
 	
  private:
 	
+	FAUSTFLOAT fHslider0;
 	int fSampleRate;
 	double fConst0;
 	double fConst1;
@@ -120,7 +121,6 @@ class DSP_Amp_sansamp : public dsp {
 	double fRec6[2];
 	double fConst26;
 	double fConst27;
-	FAUSTFLOAT fHslider0;
 	double fRec9[2];
 	double fVec3[2];
 	double fVec4[2];
@@ -270,8 +270,8 @@ class DSP_Amp_sansamp : public dsp {
 	}
 	
 	virtual void instanceResetUserInterface() {
-		fVslider0 = static_cast<FAUSTFLOAT>(0.5);
 		fHslider0 = static_cast<FAUSTFLOAT>(5e+01);
+		fVslider0 = static_cast<FAUSTFLOAT>(0.5);
 		fVslider1 = static_cast<FAUSTFLOAT>(0.5);
 		fVslider2 = static_cast<FAUSTFLOAT>(0.5);
 	}
@@ -370,14 +370,16 @@ class DSP_Amp_sansamp : public dsp {
 	virtual void compute(int count, FAUSTFLOAT** RESTRICT inputs, FAUSTFLOAT** RESTRICT outputs) {
 		FAUSTFLOAT* input0 = inputs[0];
 		FAUSTFLOAT* output0 = outputs[0];
-		double fSlow0 = fConst22 * static_cast<double>(fVslider0);
-		double fSlow1 = fConst27 * static_cast<double>(fHslider0);
-		double fSlow2 = fConst22 * static_cast<double>(fVslider1);
-		double fSlow3 = fConst22 * static_cast<double>(fVslider2);
+		double fSlow0 = static_cast<double>(fHslider0);
+		double fSlow1 = std::pow(1e+01, -(0.23500000000000001 * (0.01 * fSlow0 + -0.5)));
+		double fSlow2 = fConst22 * static_cast<double>(fVslider0);
+		double fSlow3 = fConst27 * fSlow0;
+		double fSlow4 = fConst22 * static_cast<double>(fVslider1);
+		double fSlow5 = fConst22 * static_cast<double>(fVslider2);
 		for (int i0 = 0; i0 < count; i0 = faust_wrap_add(i0, 1)) {
-			fRec7[0] = static_cast<double>(input0[i0]) - fConst12 * (fConst15 * fRec7[1] + fConst16 * fRec7[2] + fConst17 * fRec7[3]);
+			fRec7[0] = 2.0 * static_cast<double>(input0[i0]) - fConst12 * (fConst15 * fRec7[1] + fConst16 * fRec7[2] + fConst17 * fRec7[3]);
 			double fTemp0 = fConst13 * fRec7[0] + fConst18 * fRec7[1] + fConst19 * fRec7[2] + fConst20 * fRec7[3];
-			fRec8[0] = fSlow0 + fConst23 * fRec8[1];
+			fRec8[0] = fSlow2 + fConst23 * fRec8[1];
 			double fTemp1 = 3.3e+03 + 1e+05 * (1.0 - fRec8[0]);
 			double fTemp2 = fConst21 * fTemp1;
 			double fTemp3 = 1e-08 * fTemp1;
@@ -393,7 +395,7 @@ class DSP_Amp_sansamp : public dsp {
 			int iTemp9 = static_cast<int>(fTemp8);
 			double fTemp10 = ftbl0DSP_Amp_sansampSIG0[iTemp9];
 			double fTemp11 = fTemp10 + (fTemp8 - static_cast<double>(iTemp9)) * (ftbl0DSP_Amp_sansampSIG0[std::min<int>(127, faust_wrap_add(1, iTemp9))] - fTemp10);
-			fRec9[0] = fSlow1 + fConst23 * fRec9[1];
+			fRec9[0] = fSlow3 + fConst23 * fRec9[1];
 			double fTemp12 = 1e+05 * (1.0 - fRec9[0]);
 			double fTemp13 = 3.3e+03 + fTemp12;
 			double fTemp14 = fConst26 * fTemp13;
@@ -416,9 +418,9 @@ class DSP_Amp_sansamp : public dsp {
 			double fTemp21 = std::min<double>(127.0, std::max<double>(0.0, 15.875 * (4.0 - 1.1 * fRec2[0])));
 			int iTemp22 = static_cast<int>(fTemp21);
 			double fTemp23 = ftbl0DSP_Amp_sansampSIG0[iTemp22];
-			fRec10[0] = fSlow2 + fConst23 * fRec10[1];
+			fRec10[0] = fSlow4 + fConst23 * fRec10[1];
 			double fTemp24 = 1.0 - fRec10[0];
-			fRec11[0] = fSlow3 + fConst23 * fRec11[1];
+			fRec11[0] = fSlow5 + fConst23 * fRec11[1];
 			double fTemp25 = 1.0 - fRec11[0];
 			double fTemp26 = DSP_Amp_sansamp_faustpower2_f(fTemp25);
 			double fTemp27 = 9.70022536 + fTemp24 * (56.4053622 + (fTemp24 * (-44.752179999999996 + 0.1 * fTemp25) + 0.1 * fTemp26 - 2.2 * fTemp25)) + fTemp25 * (2.097 - 1.12 * fTemp25);
@@ -469,7 +471,7 @@ class DSP_Amp_sansamp : public dsp {
 			double fTemp71 = std::min<double>(127.0, std::max<double>(0.0, 15.875 * (4.0 + fConst0 * ((fRec1[0] * (fConst0 * (fConst0 * (fConst0 * (fTemp55 - fTemp57) + fTemp59) + fTemp61) + fTemp63) + fRec1[1] * (fConst0 * (fConst24 * (fTemp64 - fTemp65) + fTemp66) + fTemp67) + fRec1[2] * (fTemp68 - fConst0 * (fTemp61 + fConst0 * (fConst0 * (fTemp55 + fTemp69) + fTemp70))) + fConst0 * fRec1[3] * (fConst48 * fTemp54 - 16.0 * fTemp60) + fRec1[4] * (fConst0 * (fConst0 * (fTemp70 + fConst0 * (fTemp69 - fTemp55)) - fTemp61) - fTemp68) + fRec1[5] * (fConst0 * (fTemp66 - fConst24 * (fTemp65 + fTemp64)) - fTemp67) + fRec1[6] * (fConst0 * (fTemp61 + fConst0 * (fConst0 * (fTemp55 + fTemp57) - fTemp59)) - fTemp63)) / fTemp53))));
 			int iTemp72 = static_cast<int>(fTemp71);
 			double fTemp73 = ftbl0DSP_Amp_sansampSIG0[iTemp72];
-			output0[i0] = static_cast<FAUSTFLOAT>(fTemp73 + (fTemp71 - static_cast<double>(iTemp72)) * (ftbl0DSP_Amp_sansampSIG0[std::min<int>(127, faust_wrap_add(1, iTemp72))] - fTemp73));
+			output0[i0] = static_cast<FAUSTFLOAT>(fSlow1 * (fTemp73 + (fTemp71 - static_cast<double>(iTemp72)) * (ftbl0DSP_Amp_sansampSIG0[std::min<int>(127, faust_wrap_add(1, iTemp72))] - fTemp73)));
 			for (int j0 = 3; j0 > 0; j0 = faust_wrap_sub(j0, 1)) {
 				fRec7[j0] = fRec7[faust_wrap_sub(j0, 1)];
 			}

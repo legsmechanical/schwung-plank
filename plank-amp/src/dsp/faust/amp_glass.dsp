@@ -20,7 +20,11 @@ attack = fi.high_shelf(2, 2500);               // Attack: a little more treble i
 // Stage 1, as the Llama's first inverter: an inverting gain of 1..11 with
 // Gain, its feedback capacitor's low-pass sweeping down as the gain goes up
 // (51 pF against 100k + the gain pot: 31 kHz -> 2.8 kHz).
-rg = gain01 * 1.0e6;
+// Gain is spread over the whole knob: squared, so the first half is the edge
+// of break-up and the second half the saturation (linear, it was all in the
+// first fifth).
+gq = gain01 * gain01;
+rg = gq * 1.0e6;
 g1 = (100.0e3 + rg) / 100.0e3;
 fc1 = 1.0 / (2.0 * ma.PI * (100.0e3 + rg) * 51.0e-12);
 stage1 = *(g1) : fi.lowpass(1, fc1) : cmos;
@@ -28,7 +32,7 @@ stage1 = *(g1) : fi.lowpass(1, fc1) : cmos;
 // Stage 2: the overdriven one. AC-coupled (the bias shifts with the
 // asymmetry; a coupling cap is what stops a CMOS stage gating), then into the
 // inverter hard.
-stage2 = fi.highpass(1, 25) : *(9.0) : cmos;
+stage2 = fi.highpass(1, 25) : *(1.5 + 9.0 * gain01) : cmos;
 
 // Tone: the B3K's low-pass, set inside its 3-8 kHz range. The B7K's EQ on the
 // wrapper's three knobs (0..1, 0.5 flat).
@@ -43,4 +47,5 @@ eq = fi.low_shelf((bassK - 0.5) * 24, 100)
 process = fi.highpass(1, 20) : *(volts) : grunt : attack
         : stage1 : fi.highpass(1, 20) : stage2 : fi.highpass(1, 10)
         : fi.lowpass(2, 5500) : eq
-        : *(1.0 / cmosTop) : makeup(0, 20.8, 0.5);
+        : *(1.0 / cmosTop) : makeup(0, 20.8, 0.5)
+        : *(ba.db2linear(15.0 * pow(1.0 - gain01, 3.0) - 1.2));   // flattens what is left (tools/voice_map)

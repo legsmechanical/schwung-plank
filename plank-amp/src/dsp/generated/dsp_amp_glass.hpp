@@ -76,6 +76,9 @@ static double DSP_Amp_glass_faustpower2_f(double value) {
 	return value * value;
 }
 static double ftbl0DSP_Amp_glassSIG0[2049];
+static double DSP_Amp_glass_faustpower3_f(double value) {
+	return value * value * value;
+}
 
 class DSP_Amp_glass : public dsp {
 	
@@ -496,7 +499,7 @@ class DSP_Amp_glass : public dsp {
 		double fSlow3 = fConst32 * static_cast<double>(fVslider2);
 		for (int i0 = 0; i0 < count; i0 = faust_wrap_add(i0, 1)) {
 			fRec10[0] = fSlow0 + fConst33 * fRec10[1];
-			double fTemp0 = 1e+05 + 1e+06 * fRec10[0];
+			double fTemp0 = 1e+05 + 1e+06 * DSP_Amp_glass_faustpower2_f(fRec10[0]);
 			double fTemp1 = static_cast<double>(input0[i0]);
 			fVec0[0] = fTemp1;
 			fRec15[0] = -(fConst25 * (fConst26 * fRec15[1] - fConst24 * (fTemp1 - fVec0[1])));
@@ -521,7 +524,7 @@ class DSP_Amp_glass : public dsp {
 			fVec3[0] = fTemp8;
 			fRec8[0] = -(fConst25 * (fConst26 * fRec8[1] - fConst24 * (fTemp8 - fVec3[1])));
 			fRec7[0] = -(fConst22 * (fConst23 * fRec7[1] - fConst21 * (fRec8[0] - fRec8[1])));
-			double fTemp9 = 42.666666666666664 * (24.0 + std::max<double>(-24.0, std::min<double>(23.999999, 9.0 * fRec7[0])));
+			double fTemp9 = 42.666666666666664 * (24.0 + std::max<double>(-24.0, std::min<double>(23.999999, fRec7[0] * (1.5 + 9.0 * fRec10[0]))));
 			int iTemp10 = static_cast<int>(fTemp9);
 			double fTemp11 = ftbl0DSP_Amp_glassSIG0[iTemp10];
 			double fTemp12 = fTemp11 + (fTemp9 - static_cast<double>(iTemp10)) * (ftbl0DSP_Amp_glassSIG0[faust_wrap_add(1, iTemp10)] - fTemp11);
@@ -551,7 +554,7 @@ class DSP_Amp_glass : public dsp {
 			fRec25[0] = -(fConst5 * (fConst6 * fRec25[1] - fConst2 * (fTemp21 - fVec6[1])));
 			fRec24[0] = fRec25[0] - fConst60 * (fConst61 * fRec24[2] + fConst63 * fRec24[1]);
 			fRec26[0] = fSlow3 + fConst33 * fRec26[1];
-			output0[i0] = static_cast<FAUSTFLOAT>(fConst4 * (fRec0[2] + fRec0[0] + 2.0 * fRec0[1] + fConst62 * (fRec24[2] + (fRec24[0] - 2.0 * fRec24[1])) * std::pow(1e+01, 1.2 * (-0.5 + fRec26[0]))) * std::pow(1e+01, -(0.025 * (-10.4 + 20.8 * fRec10[0]))));
+			output0[i0] = static_cast<FAUSTFLOAT>(fConst4 * (fRec0[2] + fRec0[0] + 2.0 * fRec0[1] + fConst62 * (fRec24[2] + (fRec24[0] - 2.0 * fRec24[1])) * std::pow(1e+01, 1.2 * (-0.5 + fRec26[0]))) * std::pow(1e+01, -(0.025 * (-10.4 + 20.8 * fRec10[0]))) * std::pow(1e+01, 0.05 * (-1.2 + 15.0 * DSP_Amp_glass_faustpower3_f(1.0 - fRec10[0]))));
 			fRec10[1] = fRec10[0];
 			fVec0[1] = fVec0[0];
 			fRec15[1] = fRec15[0];

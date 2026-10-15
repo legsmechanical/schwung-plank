@@ -54,6 +54,14 @@ class SvtVoice : public dsp {
     float bass = 0.5f, middle = 0.5f, treble = 0.5f, volume = 0.5f;
     float gain_pct = 50.0f;                  /* the wrapper's Gain zone, 0..100 */
     int sr = 88200;
+    float out_g = 1.0f;
+    /* The output level against Gain, flattened: dB to add at Gain 0, 25, 50,
+     * 75, 100 (measured on tests/fixtures/plank_line.wav), interpolated. */
+    static float svt_makeup_db(float g) {
+        static const float t[5] = {10.3f, 3.5f, 0.0f, -2.1f, -3.5f};
+        float x = g * 4.0f; int i = (int)x; if (i > 3) i = 3; float f = x - i;
+        return t[i] + (t[i + 1] - t[i]) * f;
+    }
   public:
     SvtVoice() {
         p1 = ampegsvtp1::plugin(); p2 = ampegsvtp2::plugin(); p3 = ampegsvtp3::plugin();
@@ -93,14 +101,22 @@ class SvtVoice : public dsp {
     dsp *clone() override { return new SvtVoice(); }
     void metadata(Meta *) override {}
     void compute(int n, FAUSTFLOAT **in, FAUSTFLOAT **out) override {
-        volume = gain_pct / 100.0f;
-        if (out[0] != in[0]) memcpy(out[0], in[0], sizeof(float) * (size_t)n);
+        /* Gain is the SVT's Volume, which is its drive. Never quite shut (at 0
+         * it is silence, not a clean amp), and the louder it drives the more
+         * the output is pulled back: measured, so Gain stays a drive knob
+         * (svt_makeup_db, from tools/voice_map). */
+        float g = gain_pct / 100.0f;
+        volume = 0.15f + 0.85f * g;
+        float mk = svt_makeup_db(g);
+        out_g = powf(10.0f, mk / 20.0f);
         float *b = out[0];
+        for (int i = 0; i < n; i++) b[i] = in[0][i] * 2.0f;   /* a hot bass DI into the input jack */
         p1->mono_audio(n, b, b, p1);
         p2->mono_audio(n, b, b, p2);
         p3->mono_audio(n, b, b, p3);
         p4->mono_audio(n, b, b, p4);
         p5->mono_audio(n, b, b, p5);
         pv->mono_audio(n, b, b, pv);
+        for (int i = 0; i < n; i++) b[i] *= out_g;
     }
 };
