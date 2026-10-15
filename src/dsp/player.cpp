@@ -95,6 +95,8 @@ enum { TECH_FINGER = 1, TECH_PICK = 2, TECH_SLAP = 3 };
 #define FRAMES_PER_MS 44.1
 #define GROUP_MS      30      /* notes starting this close together are one chord      */
 #define SLIDE_MAX     12      /* the longest legato step a hand slides                 */
+#define LEGATO_MS     350     /* a hammer-on or slide this soon after the pluck carries ... */
+#define LEGATO_OPEN_MS 1000   /* ... and on an unmuted string, this long after it          */
 #define ALT_RESET_MS  1000    /* a rest this long puts the pick back on a downstroke   */
 #define CHONK_LO      48      /* CHONK's playable window (its C1..G4)                  */
 #define CHONK_HI      91
@@ -574,8 +576,12 @@ static void drop_down(player_t *p, int note) {
         if (p->down[i] == note) { memmove(&p->down[i], &p->down[i + 1], sizeof(int) * (size_t)(p->ndown - i - 1)); p->ndown--; return; }
 }
 
-static void shape_note_on(player_t *p, out_t *o, int note, int vel) {
+static void shape_note_on(player_t *p, out_t *o, int key, int vel) {
     uint64_t window = (uint64_t)(GROUP_MS * FRAMES_PER_MS);
+    /* Below CHONK's lowest note there is no string: play it an octave up
+     * rather than not at all. */
+    int note = key;                       /* what sounds; `key` is what was played */
+    while (note < CHONK_LO) note += 12;
     /* A bass is one string at a time: of a chord, the LOWEST note plays. A
      * note pressed with the last one is not a new note: if it is lower it
      * takes that one's place, otherwise it is held and silent. */
@@ -585,7 +591,7 @@ static void shape_note_on(player_t *p, out_t *o, int note, int vel) {
         release_note(p, o, p->sounding_of[prev]);
         p->sounding_of[prev] = -1; drop_down(p, prev);
     }
-    if (p->sounding_of[note] >= 0) { release_note(p, o, p->sounding_of[note]); p->sounding_of[note] = -1; drop_down(p, note); }
+    if (p->sounding_of[key] >= 0) { release_note(p, o, p->sounding_of[key]); p->sounding_of[key] = -1; drop_down(p, key); }
     p->group_active = 1; p->group_start = p->now;
 
     int tech = val(p, "tech") + 1;
@@ -593,19 +599,31 @@ static void shape_note_on(player_t *p, out_t *o, int note, int vel) {
      * fretted from it — a hammer-on a step or two away, a slide further. */
     int prev = p->ndown > 0 ? p->down[p->ndown - 1] : -1;
     int legato = 0;
-    if (prev >= 0 && val(p, "legato") && p->sounding_of[prev] >= 0 && p->now - p->onset[prev] >= window) {
+    int accent = vel >= val(p, "accent");
+    int rule = val(p, "mute_rule");
+    int muted = val(p, "mute") > 0 && (rule == 1 || (rule == 2 && !accent));
+    /* ... while the string still has something to carry: a palm-muted note
+     * is gone within a beat, and a hammer-on onto it is silence. Later than
+     * that the hand picks again. */
+    uint64_t alive = (uint64_t)((muted ? LEGATO_MS : LEGATO_OPEN_MS) * FRAMES_PER_MS);
+    if (prev >= 0 && val(p, "legato") && p->sounding_of[prev] >= 0 && p->now - p->onset[prev] >= window
+        && p->now - p->onset[prev] <= alive) {
         int d = abs(note - p->sounding_of[prev]);
         if (d > 0 && d <= 2) legato = 1;
         else if (d > 2 && d <= SLIDE_MAX && val(p, "slides")) legato = 64;
     }
-    int accent = vel >= val(p, "accent");
-    int rule = val(p, "mute_rule");
-    int muted = val(p, "mute") > 0 && (rule == 1 || (rule == 2 && !accent));
     int ghost = val(p, "ghost") && vel < val(p, "ghost_vel");
     if (legato) {
         cc(p, o, CC_LEGATO_NEXT, legato);
         cc(p, o, CC_NOTE_MUTE, muted ? mute_cc(p) : 0);
     } else {
+        /* A picked note on a one-string bass stops whatever was sounding —
+         * sent first, so CHONK sees the string let go and plucks again (it
+         * does not re-pluck under a held note, as upstream does not). */
+        for (int i = 0; i < p->ndown; i++) {
+            int k = p->down[i];
+            if (p->sounding_of[k] >= 0) { release_note(p, o, p->sounding_of[k]); p->sounding_of[k] = -1; }
+        }
         int sc = stroke_cc(p, -1);
         if (sc) cc(p, o, CC_STROKE, sc);
         cc(p, o, CC_NOTE_MUTE, muted ? mute_cc(p) : 0);
@@ -615,14 +633,14 @@ static void shape_note_on(player_t *p, out_t *o, int note, int vel) {
         if (tech == TECH_SLAP && note >= val(p, "pop_split") && !ghost) vel = vel < 120 ? 120 : vel;
     }
     sound_on(p, o, note, vel);
-    p->sounding_of[note] = note;
+    p->sounding_of[key] = note;
     if (legato && prev >= 0) {            /* let go of the note it came from, after */
         int s = p->sounding_of[prev];
         if (s != note) release_note(p, o, s);
         p->sounding_of[prev] = -1;
     }
-    p->onset[note] = p->now;
-    if (p->ndown < MAX_NOTES) p->down[p->ndown++] = note;
+    p->onset[key] = p->now;
+    if (p->ndown < MAX_NOTES) p->down[p->ndown++] = key;
 }
 
 static void shape_note_off(player_t *p, out_t *o, int note) {

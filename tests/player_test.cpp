@@ -212,6 +212,17 @@ int main() {
     send(0x90, 72, 90); run(0.25); send(0x80, 72, 0); send(0x90, 52, 90); run(0.25); send(0x80, 52, 0); run(0.1);
     o = ons();
     check(o.size() == 2 && o[0].b == 120 && o[1].b == 90, "Shape Slap: high notes popped, low ones thumbed");
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Funk"); run(0.1);
+    send(0x90, 40, 100); run(0.25);
+    o = ons();
+    check(o.size() == 1 && o[0].a == 52, "Shape: a note below CHONK's range is played an octave up");
+    send(0x80, 40, 0); run(0.25);
+    check(balanced(), "... and let go by the key that played it");
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Motown"); run(0.1);
+    send(0x90, 52, 100); run(1.2); send(0x90, 54, 100); run(0.25); send(0x80, 52, 0); send(0x80, 54, 0); run(0.25);
+    check(count(0xB0, CC_LEGATO_NEXT) == 0 && ons().size() == 2, "Shape: a hammer-on a beat late on a muted string is picked instead");
+    fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Slap"); run(0.1);
+    send(0x90, 72, 90); run(0.25); send(0x80, 72, 0); run(0.1);
     api->set_param(inst, "mode", "Off"); evs.clear(); run(0.1);
     check(count(0xB0, CC_CLEAR) == 1, "Mode Off hands CHONK its own settings back (CC 119)");
     send(0x90, 50, 99);
