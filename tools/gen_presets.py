@@ -7,7 +7,7 @@ pickup, tone, brightness, thump — sent as overrides, never saved into CHONK)
 and the amp (CHONK AMP, sent with the first note). Several presets per style
 on different grooves, so a song can move between them.
 
-CHONK AMP voices: 0 Clean, 1 Vintage, 2 Rock, 3 Grit, 4 Glass, 5 Sub
+CHONK AMP voices: 0 Clean, 1 Vintage, 2 SVT, 3 SansAmp, 4 Glass, 5 Sub
 CHONK AMP cabs:   0 DI, 1 8x10, 2 4x10, 3 1x15
 """
 import json, os
