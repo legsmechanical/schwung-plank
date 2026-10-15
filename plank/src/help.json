@@ -21,7 +21,7 @@
     "chosen.",
     "",
     "Ported from OneTrick",
-    "Plank by Punk Labs.",
+    "CHONK by Punk Labs.",
     "GPL-3.0-or-later."
    ]
   },
@@ -302,6 +302,34 @@
       "0% leaves only the",
       "direction, 200% is",
       "twice the spread."
+     ]
+    },
+    {
+     "title": "Noise",
+     "lines": [
+      "Noise is the player's",
+      "hands: everything",
+      "that is not the note.",
+      "",
+      "Finger hiss on the",
+      "windings, fret clank",
+      "on hard notes, the",
+      "flick and rub of a",
+      "finger lifting off,",
+      "the zzzip of a slide,",
+      "a squeak when the",
+      "hand moves, a knock",
+      "under a hammer-on,",
+      "and now and then a",
+      "dead note.",
+      "",
+      "0% is a clean,",
+      "studio-perfect string.",
+      "50% a player, 100% a",
+      "careless one.",
+      "",
+      "Plank PLAYER styles",
+      "set it (CC 62)."
      ]
     }
    ]

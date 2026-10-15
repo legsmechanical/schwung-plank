@@ -89,7 +89,7 @@ static const host_api_v1_t *g_host = NULL;
 /* ---- Plank's control protocol (plank_plugin.cpp) ---- */
 enum { CC_STROKE = 21, CC_LEGATO_NEXT = 28, CC_GHOST = 31, CC_STYLE_NEXT = 32, CC_TECH = 33,
        CC_SLIDE_IN = 34, CC_FALL = 35, CC_NOTE_MUTE = 102, CC_SUSTAIN = 106, CC_RING = 107,
-       CC_GLIDE_MS = 109, CC_FRETS = 112, CC_PICK_DEPTH = 25, CC_CLEAR = 119 };
+       CC_GLIDE_MS = 109, CC_FRETS = 112, CC_PICK_DEPTH = 25, CC_NOISE = 62, CC_CLEAR = 119 };
 enum { TECH_FINGER = 1, TECH_PICK = 2, TECH_SLAP = 3 };
 
 #define FRAMES_PER_MS 44.1
@@ -107,49 +107,50 @@ enum { TECH_FINGER = 1, TECH_PICK = 2, TECH_SLAP = 3 };
 /* A style WRITES PLAYER's settings, like a preset for the player, so
  * everything it does is visible and editable afterwards. Every style starts
  * from kStyleBase, so switching style resets what the last one set. "Custom"
- * writes nothing. ring/sustain/glide_ms/depth/frets are Plank's (feel). */
+ * writes nothing. ring/sustain/glide_ms/depth/frets/noise are Plank's (feel):
+ * noise is the hands — rough for punk and metal, tidy for disco and dub. */
 static const char *kStyleBase =
     "tech=0 stroke=0 register=1 length=90 legato=1 slides=1 mute=0 mute_rule=0 accent=100 "
     "ghost=0 ghost_vel=50 pop_split=64 "
-    "ring=0 sustain=100 glide_ms=35 depth=100 frets=1";
+    "ring=0 sustain=100 glide_ms=35 depth=100 frets=1 noise=50";
 static const struct { const char *name, *set; } kStyles[] = {
     {"Natural",       ""},
     {"Literal",       "register=0 length=100 legato=0 slides=0"},
     /* rock and punk */
     {"Root Rock",     "tech=1 length=85"},
-    {"Punk",          "tech=1 stroke=1 length=80"},
-    {"Hardcore",      "tech=1 stroke=1 length=65 depth=150"},
+    {"Punk",          "tech=1 stroke=1 length=80 noise=65"},
+    {"Hardcore",      "tech=1 stroke=1 length=65 depth=150 noise=70"},
     {"Post-Punk",     "tech=1 register=3 length=95 ring=40"},
-    {"Motorik",       "tech=1 length=75"},
-    {"New Wave",      "tech=1 length=60 mute=35 mute_rule=1"},
+    {"Motorik",       "tech=1 length=75 noise=40"},
+    {"New Wave",      "tech=1 length=60 mute=35 mute_rule=1 noise=45"},
     {"Goth",          "tech=1 register=3 length=100 ring=50"},
     {"Indie",         "tech=0 length=90 ring=20"},
-    {"Garage",        "tech=1 stroke=2 length=85"},
+    {"Garage",        "tech=1 stroke=2 length=85 noise=65"},
     /* metal */
     {"Gallop",        "tech=0 length=70"},
-    {"Doom",          "tech=1 register=2 length=100 ring=60 glide_ms=80"},
-    {"Thrash",        "tech=1 stroke=1 length=65 mute=40 mute_rule=2"},
+    {"Doom",          "tech=1 register=2 length=100 ring=60 glide_ms=80 noise=60"},
+    {"Thrash",        "tech=1 stroke=1 length=65 mute=40 mute_rule=2 noise=65"},
     /* soul and funk */
-    {"Motown",        "tech=0 length=95 mute=25 mute_rule=1 ghost=1 ghost_vel=55 sustain=60"},
-    {"Stax",          "tech=0 length=70 mute=15 mute_rule=1"},
-    {"Funk",          "tech=0 length=55 ghost=1 ghost_vel=60"},
-    {"Slap",          "tech=2 length=45 ghost=1 ghost_vel=70"},
-    {"Disco",         "tech=0 length=50"},
+    {"Motown",        "tech=0 length=95 mute=25 mute_rule=1 ghost=1 ghost_vel=55 sustain=60 noise=45"},
+    {"Stax",          "tech=0 length=70 mute=15 mute_rule=1 noise=50"},
+    {"Funk",          "tech=0 length=55 ghost=1 ghost_vel=60 noise=55"},
+    {"Slap",          "tech=2 length=45 ghost=1 ghost_vel=70 noise=60"},
+    {"Disco",         "tech=0 length=50 noise=40"},
     {"Afrobeat",      "tech=0 length=60 ghost=1 ghost_vel=55"},
-    {"Minneapolis",   "tech=0 length=40 register=3"},
+    {"Minneapolis",   "tech=0 length=40 register=3 noise=35"},
     /* reggae */
-    {"One Drop",      "tech=0 length=90 ring=20"},
-    {"Dub",           "tech=0 register=2 length=100 ring=40 glide_ms=60"},
-    {"Ska",           "tech=0 length=60"},
+    {"One Drop",      "tech=0 length=90 ring=20 noise=35"},
+    {"Dub",           "tech=0 register=2 length=100 ring=40 glide_ms=60 noise=25"},
+    {"Ska",           "tech=0 length=60 noise=45"},
     /* roots and jazz */
-    {"Blues",         "tech=0 length=85"},
-    {"Country",       "tech=1 stroke=1 length=55"},
-    {"Walking",       "tech=0 length=95 mute=10 mute_rule=1 slides=0"},
-    {"Bossa",         "tech=0 length=80 mute=20 mute_rule=1"},
-    {"Tumbao",        "tech=0 length=95"},
+    {"Blues",         "tech=0 length=85 noise=60"},
+    {"Country",       "tech=1 stroke=1 length=55 noise=55"},
+    {"Walking",       "tech=0 length=95 mute=10 mute_rule=1 slides=0 noise=60"},
+    {"Bossa",         "tech=0 length=80 mute=20 mute_rule=1 noise=40"},
+    {"Tumbao",        "tech=0 length=95 noise=50"},
     /* electronic */
-    {"House",         "tech=0 length=45"},
-    {"Hip-Hop",       "tech=0 register=2 length=100 sustain=100 glide_ms=90"},
+    {"House",         "tech=0 length=45 noise=20"},
+    {"Hip-Hop",       "tech=0 register=2 length=100 sustain=100 glide_ms=90 noise=25"},
     {"Custom",        NULL},
 };
 #define N_STYLES ((int)(sizeof(kStyles) / sizeof(kStyles[0])))
@@ -346,6 +347,7 @@ enum Scale7 { V_PCT, V_ONOFF, V_MS500, V_PCT200, V_TECH };
 static const struct { const char *key; int cc; Scale7 how; } kFeel[] = {
     {"tech", CC_TECH, V_TECH},     {"ring", CC_RING, V_PCT},          {"sustain", CC_SUSTAIN, V_PCT},
     {"glide_ms", CC_GLIDE_MS, V_MS500}, {"depth", CC_PICK_DEPTH, V_PCT200}, {"frets", CC_FRETS, V_ONOFF},
+    {"noise", CC_NOISE, V_PCT},
 };
 #define N_FEEL ((int)(sizeof(kFeel) / sizeof(kFeel[0])))
 

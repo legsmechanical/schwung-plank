@@ -38,6 +38,16 @@ import("params.lib");
 // osc = os.osc(ot.input.freq/2) * 0.5;
 // bass = osc * env;
 
+// The hands' strengths (Noise), at Noise 50. Against fingerEnergy's scale.
+FINGER_HISS = 0.010;   // fingertip on the windings as it plucks
+SLIDE_RUB = 0.020;     // a sliding finger on roundwound strings: the zzzip
+SHIFT_SQUEAK = 0.016;  // the hand moving to a new position drags along them
+LIFT_RUB = 0.006;      // ... and lifting off rubs as it goes
+LIFT = 0.030;          // a finger lifting off a fretted string flicks it
+HAMMER_THUD = 0.012;   // the fingertip hitting the fret under a hammer-on
+BUZZ = 0.35;           // a hard pluck slaps the string into the frets
+BUZZ_AT = 0.45;        // ... past this fraction of the pluck's size
+
 bass = result with {
     /*
         Low E: 41Hz
@@ -60,7 +70,7 @@ bass = result with {
     stringNote01 = stringNote : it.remap(minNote, maxNote, 0, 1);
     stringFreq01 = stringFreq : it.remap(ba.midikey2hz(minNote), ba.midikey2hz(maxNote), 0, 1);
     sustainTerm = it.interpolate_linear(sustain, 0.98, 1);
-    bounceEfficiencyOpen = it.interpolate_linear(stringFreq01, 0.9945, 0.9999) * sustainTerm;
+    bounceEfficiencyOpen = it.interpolate_linear(stringFreq01, 0.9945, 0.9999) * sustainTerm * deadTerm;
     bounceEfficiencyMuted = 0.5;
     articulationMuteTerm = it.interpolate_linear(articulationMute, 1, it.interpolate_linear(stringFreq01, 0.75, 0.95));
     // ── SCHWUNG PORT ADDITION (not upstream) ──────────────────────────────
@@ -112,7 +122,16 @@ bass = result with {
     quantizeFrets = _ <: it.interpolate_linear(articulationFrets, _, ot.quantizeFrets);
     stringSlide = ot.smoothT60_WithoutWake(glideTerm*glideTime) : +(slideKey) : quantizeFrets;
     // stringSlide = ba.line(articulationLegato * 80/1000*ma.SR) : quantizeFrets;
-    stringNote = key : stringSlide : +(shift) : clampNote : ot.smoothWaveguide; 
+    // ── SCHWUNG PORT ADDITION: a hammer-on or pull-off does not travel ────
+    // The finger lands on (or leaves) the fret and the string's speaking
+    // length changes at once. smoothWaveguide's "2 ms" is a 2 ms TIME
+    // CONSTANT (onetrick's timeScale is 1): ~9 ms to settle, which made every
+    // note change a little bend. Only a glide or a slide travels now; any
+    // other change settles in 0.15 ms, which still keeps the delay-line jump
+    // from clicking. smoothT60 (not si.smooth) for its reset on wake.
+    hammerMode = glideTerm*glideTime < 0.002;
+    pitchTau = ba.if(hammerMode, 0.00015, 0.002);
+    stringNote = key : stringSlide : +(shift) : clampNote : ot.smoothT60(pitchTau);
     stringFreq = ba.midikey2hz(stringNote) * fineTune; // Smooth prevents accidental pops/brightness
     stringLength = pm.f2l(stringFreq)/2;
 
@@ -135,7 +154,7 @@ bass = result with {
     // way the string is pushed. Only the PLUCK is trimmed -- fingerTravel is
     // also the energy budget strikePickup meters against, and trimming that
     // would quietly change how hard the string can be driven at all.
-    fingerEnergy = ot.stringPluck(stringFreq, fingerTravel*pickEnergy/3, trigger) * pickSign;
+    fingerEnergy = ot.stringPluck(stringFreq, fingerTravel*pickEnergy/3*strengthVar, trigger) * pickSign;
 
     // TODO: Come up with a nicer exciter...
     // fingerEnergy = ot.ar(it.interpolate_linear(pickSpeed, 0.15, 0.02)/stringFreq, 1/stringFreq*4, trigger) * os.osc(stringFreq) * 0.25;
@@ -151,9 +170,49 @@ bass = result with {
         result = signal * efficiency;
     };
 
+    // ── SCHWUNG PORT ADDITION: the hands (Noise, params.lib) ─────────────
+    // Each is a few multiplies and a filter, and each is * hands, so Noise 0
+    // is upstream's string exactly. Strengths are against fingerEnergy's
+    // scale (a full pluck injects ~1/3).
+    hands = handsNoise * 2;                              // 50% = 1
+    rnd(i) = no.noises(5, i) : ba.sAndH(trigger);       // per pluck, -1..1
+    gate = ot.input.gate;
+    // Strength: no two plucks the same (+-1.5 dB at 50).
+    strengthVar = ba.db2linear(1.5 * hands * rnd(0));
+    // Dead notes: now and then the fretting finger is a little off the fret
+    // or the string is half-damped by the other hand, and the note dies fast.
+    // ~8% of plucks at 50, ~16% at 100; how dead varies.
+    deadNote = (rnd(1) > 1 - 0.16*hands);
+    deadTerm = 1 - deadNote * (0.004 + 0.004*abs(rnd(2)));
+    // The windings: roundwound strings hiss under a moving finger.
+    handNoise = no.noise;                                // one source for all of it
+    rubBand = handNoise : fi.bandpass(1, 700, 3500);
+    keyAtPick = key : ba.sAndH(trigger');
+    trigEdge = trigger;
+    shiftTrig = trigEdge * (abs(key - keyAtPick) >= 3);  // re-plucked elsewhere: the hand moved
+    gateFall = (gate < 0.5) * (gate' >= 0.5);
+    keyMoved = (key != key') * (gate >= 0.5) * (1 - trigger);
+    hammerOnTrig = keyMoved * hammerMode;                 // a hammer-on / pull-off: no pluck, no glide
+    slideSpeed = abs(stringNote - stringNote') * ma.SR : si.smooth(ba.tau2pole(0.01));   // st/s
+    rubAmt = SLIDE_RUB * min(1, slideSpeed/40) * (1 - hammerMode)
+           + SHIFT_SQUEAK * en.ar(0.006, 0.07, shiftTrig) * (0.5 + 0.5*rnd(3))
+           + LIFT_RUB * en.ar(0.001, 0.035, gateFall)
+           + FINGER_HISS * en.ar(0.0005, 0.012, trigger) * pickSpeed;
+    handsExcite = (rubBand * rubAmt
+           + LIFT * en.ar(0.0003, 0.002, gateFall) : fi.lowpass(1, 900))
+           + (handNoise : fi.lowpass(1, 1800)) * en.ar(0.0002, 0.005, hammerOnTrig) * HAMMER_THUD * (1 + 0.4*rnd(4));
+    handsEnergy = handsExcite * hands;
+    // Fret clank: a hard pluck swings the string into the frets. Soft-clipping
+    // the wave at the bridge past a fraction of the pluck's own size, only
+    // above ~60% velocity: it clanks while the note is big, then lets go.
+    buzzAmt = BUZZ * hands * max(0, pickSpeed - 0.6) / 0.4;
+    buzzAt = BUZZ_AT * fingerTravel / 3;
+    buzz(x) = x - buzzAmt*(x - max(0 - buzzAt, min(buzzAt, x)));
+
     bridge = pm.lTermination(_
         : bounce(-bounceEfficiency)
         : bridgeFilter
+        : buzz
         , pm.basicBlock);
     
     nut = pm.rTermination(pm.basicBlock, _
@@ -173,15 +232,15 @@ bass = result with {
     // };
     //strike = pm.in; // Keep it simple
     strikePickup(thump, click, left, right, output) = (result_left, result_right, result_output) with {
-        result_left = left + finalExcite;
-        result_right = right + finalExcite;
+        result_left = left + finalExcite + handsEnergy;
+        result_right = right + finalExcite + handsEnergy;
         currentEnergy = (left+right):an.amp_follower(10/1000) :*(3);
         energyRequired01 = fingerTravel-currentEnergy : it.remap(-0.1, 0.1, 0, 1) : max(0) : min(1);
         appliedThump = thump * energyRequired01;
         appliedClick = click * energyRequired01*(1-articulationLegato);
         finalExcite = appliedThump+appliedClick;
         extraThump = it.interpolate_linear(articulationMute, mixThump, 1.5) * fingerTravel01Pow;
-        result_output = left+right+(finalExcite+appliedClick+(appliedThump*extraThump))*(1-articulationLegato);
+        result_output = left+right+(finalExcite+appliedClick+(appliedThump*extraThump))*(1-articulationLegato) + handsEnergy*0.5;
     };
 
     // If we need to limit the energy, we should do it in strike to reduce latency

@@ -122,7 +122,7 @@ static const host_api_v1_t *g_host = NULL;
  * yourself takes it back; 119 clears them all):
  *   20 pickup   105 tone   116 brightness   118 strike   117 thump
  *  106 sustain  107 ring   109 glide time   22 mute (latched)   33 style
- *   24 alt pick  25 pick depth  113 legato  111 glide   112 frets
+ *   24 alt pick  25 pick depth  113 legato  111 glide   112 frets   62 noise
  * ------------------------------------------------------------------------- */
 #define CC_STROKE      21
 #define CC_MUTE        22
@@ -148,6 +148,7 @@ static const host_api_v1_t *g_host = NULL;
 #define CC_BRIGHT     116
 #define CC_STRIKE     118
 #define CC_CLEAR      119
+#define CC_NOISE       62
 
 #define kSlideMs         70     /* T60 of a slide between two notes            */
 #define kSlideInMs       60     /* ... of a slide in from below                */
@@ -263,6 +264,10 @@ static const param_def_t PARAMS[] = {
     /* Wrapper-side: nothing in the DSP to write, it changes how Trigger is
      * driven. See voice_note_on and v2_render_block. */
     {"retrig",   "Retrigger",   NULL,                  K_TOGGLE, 0, 1, 0, NULL, 1},
+    /* Appended, so older state blobs and the factory bank keep their rows:
+     * the hands — finger noise, fret clank, lift, slide rub, hammer knock,
+     * dead notes (params.lib). 0 is upstream's clean string. */
+    {"noise",    "Noise",       "Noise",               K_NUM,    0,   100,  50, "%"},
 };
 #define PLANK_PARAM_COUNT ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
 
@@ -405,6 +410,7 @@ static void apply_param(plank_t *inst, int i) {
         if (strcmp(p->key, "glide") == 0)    { write_zone(inst, i, 1.0f); return; }
         if (strcmp(p->key, "glide_ms") == 0) { write_zone(inst, i, (float)inst->note_glide); return; }
     }
+    if (inst->note_glide < 0 && strcmp(p->key, "glide_ms") == 0) { write_zone(inst, i, 0.0f); return; }
     if (p->kind == K_TOGGLE) {
         /* The ones with a pad go through apply_artic, which folds the pad in. */
         for (int a = 0; a < A_COUNT; a++)
@@ -621,7 +627,9 @@ static void begin_note(plank_t *inst, uint8_t note, float vel) {
     /* Undo what the note before was given, then give this one its own. */
     inst->note_mute = 0;
     inst->note_style = inst->pn_style > 0 ? inst->pn_style : 0;
-    inst->note_glide = (legato == 2) ? kSlideMs : 0;
+    /* A slide holds Glide on at its own time; a hammer-on holds it OFF (-1),
+     * whatever Legato or Glide say: the finger lands and the pitch jumps. */
+    inst->note_glide = (legato == 2) ? kSlideMs : (legato == 1 ? -1 : 0);
     inst->note_fall = inst->pn_fall;
     if (inst->pn_ghost || inst->pn_mute >= 0) {
         apply_artic(inst, A_MUTE);                   /* release any old hold first */
@@ -750,8 +758,8 @@ static const char *kUiHierarchy =
      "{\"level\":\"output\",\"label\":\"Output\"},"
      "{\"level\":\"midi\",\"label\":\"MIDI\"}"
    "]},"
- "\"attack\":{\"name\":\"Attack\",\"knobs\":[\"style\",\"strike\",\"mute\",\"altpick\",\"depth\"],"
-   "\"params\":[\"style\",\"strike\",\"mute\",\"altpick\",\"depth\"]},"
+ "\"attack\":{\"name\":\"Attack\",\"knobs\":[\"style\",\"strike\",\"mute\",\"altpick\",\"depth\",\"noise\"],"
+   "\"params\":[\"style\",\"strike\",\"mute\",\"altpick\",\"depth\",\"noise\"]},"
  "\"fretting\":{\"name\":\"Fretting\",\"knobs\":[\"legato\",\"glide\",\"glide_ms\",\"frets\",\"retrig\"],"
    "\"params\":[\"legato\",\"glide\",\"glide_ms\",\"frets\",\"retrig\"]},"
  "\"output\":{\"name\":\"Output\",\"knobs\":[\"gain\",\"pan\",\"sat\",\"eq1\",\"eq2\",\"eq3\",\"eq4\",\"eq5\"],"
@@ -960,6 +968,7 @@ static void protocol_cc(plank_t *inst, int cc, int v) {
         case CC_PICK_DEPTH:  set_override(inst, "depth", f * 200.0f); break;
         case CC_LEGATO:      set_override(inst, "legato", hi); break;
         case CC_GLIDE:       set_override(inst, "glide", hi); break;
+        case CC_NOISE:       set_override(inst, "noise", f * 100.0f); break;
         case CC_FRETS:       set_override(inst, "frets", hi); break;
         case CC_CLEAR:       clear_overrides(inst); break;
         default: break;

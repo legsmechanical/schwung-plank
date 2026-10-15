@@ -68,14 +68,16 @@
           "strike",
           "mute",
           "altpick",
-          "depth"
+          "depth",
+          "noise"
         ],
         "params": [
           "style",
           "strike",
           "mute",
           "altpick",
-          "depth"
+          "depth",
+          "noise"
         ]
       },
       "fretting": {

@@ -49,6 +49,13 @@ ringAmount = hslider("[270]Ring[group:Bass][export:Ring][unit:%]", 0, 0, 100, 0.
 // gesture, the way a sustain pedal is, rather than another value to dial in.
 ringTerm = max(ringAmount, articulationRing);
 
+// ── SCHWUNG PORT ADDITION (not upstream) ──────────────────────────────
+// Noise: the player's hands, everything that is not the note — finger noise
+// on the windings, fret clank on hard notes, the lift and the slide rub, a
+// knock under a hammer-on, now and then a dead note. 0 = upstream's clean
+// string exactly; 50 is a player; 100 a careless one. Read by bass.dsp.
+handsNoise = hslider("[275]Noise[group:Bass][export:Noise][unit:%]", 50, 0, 100, 1) / 100;
+
 fineTune = hslider("[310]Fine_Tune[group:MIDI][export:Fine Tune][unit:c]", 0, -100, 100, 0.01) / 100 : ot.smoothParam : ba.semi2ratio;
 midiAftertouchRange = hslider("[320]Midi_Afterouch_range[group:MIDI][export:Aftertouch Range][unit:st]", 1, -2, 2, 0.01);
 midiPitchWheelRange = hslider("[330]Midi_PitchWheel_range[group:MIDI][export:PitchWheel Range][unit:st]", 2, 0, 12, 0.01);
