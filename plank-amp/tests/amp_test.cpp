@@ -1,6 +1,6 @@
-/* Native checks on PLANK AMP. They test the AUDIO, not the readback: a knob
+/* Native checks on Plank AMP. They test the AUDIO, not the readback: a knob
  * that reads back correctly and changes nothing is the failure these exist
- * to catch. The input is PLANK playing a bass line, at its own level.
+ * to catch. The input is Plank playing a bass line, at its own level.
  *   build/amp_test [calibrate]   - calibrate prints each voice's level */
 #include "../src/dsp/amp_plugin.cpp"
 #include <vector>
@@ -9,7 +9,7 @@
 static audio_fx_api_v2_t *api; static void *inst; static int fails = 0;
 static void check(bool ok, const char *what) { printf("%s  %s\n", ok ? "ok  " : "FAIL", what); if (!ok) fails++; }
 
-/* PLANK itself, PLANK PLAYER's Motown walk over Am and F
+/* Plank itself, Plank PLAYER's Motown walk over Am and F
  * (tests/fixtures/plank_line.wav, 4 s, mono), looped to length and scaled to
  * a peak — by default its own, -9 dBFS. */
 static std::vector<int16_t> chord(double seconds, double peak_db = -9.0) {
@@ -75,7 +75,7 @@ int main(int argc, char **argv) {
                    band_db(y, 35, 120), band_db(d, 35, 120), kDiMatchDb[v]); }
         return 0;
     }
-    printf("-- PLANK AMP --\n");
+    printf("-- Plank AMP --\n");
     fresh(); { std::vector<int16_t> z(2 * 44100, 0); auto y = run(z); bool zero = true; for (int16_t v : y) if (v) zero = false;
       check(zero, "silence in, silence out (exactly)"); }
 
@@ -84,7 +84,7 @@ int main(int argc, char **argv) {
     double lo = 1e9, hi = -1e9; for (int v = 0; v < 6; v++) { lo = fmin(lo, lv[v]); hi = fmax(hi, lv[v]); }
     printf("      (voices at Gain 50, Blend 0, Comp 0: %.1f %.1f %.1f %.1f %.1f %.1f dBFS RMS)\n", lv[0], lv[1], lv[2], lv[3], lv[4], lv[5]);
     check(hi - lo < 3.0, "switching voice at the same Gain keeps the loudness within 3 dB");
-    check(fabs(lv[0] + 18.0) < 3.0, "PLANK's line comes out around -18 dBFS RMS");
+    check(fabs(lv[0] + 18.0) < 3.0, "Plank's line comes out around -18 dBFS RMS");
     { double dl[6]; for (int v = 0; v < 6; v++) { fresh(); api->set_param(inst, "voice", voices[v]); auto y = run(chord(2.0)); dl[v] = body_db(y); if (peak_db(y) > -0.5) pk[v] = 0; }
       double l2 = 1e9, h2 = -1e9; for (int v = 0; v < 6; v++) { l2 = fmin(l2, dl[v]); h2 = fmax(h2, dl[v]); }
       printf("      (at the defaults, Blend 50 Comp 30: %.1f %.1f %.1f %.1f %.1f %.1f)\n", dl[0], dl[1], dl[2], dl[3], dl[4], dl[5]);
@@ -194,7 +194,7 @@ int main(int argc, char **argv) {
       auto y = run(chord(2.0, 0.0)); bool finite = true; for (int16_t v : y) if (v == -32768) finite = false;
       check(finite, "everything at maximum: clipped at full scale, never wrapped"); }
 
-    /* MIDI: PLANK PLAYER's presets set the amp */
+    /* MIDI: Plank PLAYER's presets set the amp */
     { fresh(); char b3[64];
       uint8_t m[][3] = {{0xB0, 85, 5}, {0xB0, 86, 76}, {0xB0, 12, 64}, {0xB0, 9, 127}, {0xB0, 15, 0}, {0xB0, 14, 3}, {0x90, 60, 100}};
       for (auto &q : m) move_audio_fx_on_midi(inst, q, 3, 0);

@@ -57,7 +57,7 @@ for (const line of block[1].split("\n")) {
 if (!params.length) { console.error("PARAMS[] parsed as empty"); process.exit(1); }
 
 /* Presets in a stable order: J-Bass first because it is the closest thing
- * PLANK has to an init patch, then the rest alphabetically. Slot 0 is what a
+ * Plank has to an init patch, then the rest alphabetically. Slot 0 is what a
  * fresh instance loads. */
 const dir = join(repo, "src", "presets", "factory");
 const files = readdirSync(dir).filter((f) => f.endsWith(".preset")).sort();

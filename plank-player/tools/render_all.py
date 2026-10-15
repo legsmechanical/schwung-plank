@@ -1,4 +1,4 @@
-"""Renders every pattern through PLANK over a progression and checks each
+"""Renders every pattern through Plank over a progression and checks each
 note sounded at its pitch (tools/analyze.py). Needs build/scenario and
 ../plank/build/render_events.
     python3 tools/render_all.py [substring]"""

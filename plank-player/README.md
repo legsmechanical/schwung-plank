@@ -1,7 +1,7 @@
-# PLANK PLAYER
+# Plank PLAYER
 
-A bass player for [PLANK](https://github.com/legsmechanical/schwung-plank), as a
-Schwung MIDI effect. Put it in front of PLANK (and PLANK AMP after it).
+A bass player for [Plank](https://github.com/legsmechanical/schwung-plank), as a
+Schwung MIDI effect. Put it in front of Plank (and Plank AMP after it).
 
 - **Shape** — you play; PLAYER plays it the way the Style's bassist would:
   finger, pick or slap, stroke direction, palm muting, dead notes, pops, and
@@ -12,11 +12,11 @@ Schwung MIDI effect. Put it in front of PLANK (and PLANK AMP after it).
 - **Off** — notes pass straight through.
 
 30 styles, 264 patterns (`tools/patterns.py`), 38 built-in presets that set the
-whole rig: PLAYER, PLANK's tone and PLANK AMP (`tools/gen_presets.py`).
+whole rig: PLAYER, Plank's tone and Plank AMP (`tools/gen_presets.py`).
 
-PLAYER drives PLANK through PLANK's control protocol (CCs before each note:
+PLAYER drives Plank through Plank's control protocol (CCs before each note:
 stroke, ghost, palm mute, slap, hammer-on/slide, slide-in, fall-off; feel
-overrides that are never saved into PLANK). It needs PLANK from the `suite`
+overrides that are never saved into Plank). It needs Plank from the `suite`
 branch or later.
 
 ## Build, test, listen
@@ -24,6 +24,6 @@ branch or later.
     ./scripts/test.sh                  # native tests
     ./scripts/build.sh                 # Move build (Docker) -> dist/plank-player
     ./scripts/install.sh               # copy to the Move (restarts nothing)
-    python3 tools/render_all.py        # every pattern through PLANK, checked note by note
+    python3 tools/render_all.py        # every pattern through Plank, checked note by note
 
 GPL-3.0-or-later.

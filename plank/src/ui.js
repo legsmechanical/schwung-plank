@@ -1,5 +1,5 @@
 /*
- * PLANK UI for Schwung / Ableton Move
+ * Plank UI for Schwung / Ableton Move
  *
  * Physically modeled electric bass, ported from OneTrick CHONK (Punk Labs LLC).
  * The root screen is the shared sound-generator surface (preset browser +
@@ -12,7 +12,7 @@
 import { createSoundGeneratorUI } from '/data/UserData/schwung/shared/sound_generator_ui.mjs';
 
 const ui = createSoundGeneratorUI({
-    moduleName: 'PLANK',
+    moduleName: 'Plank',
 
     onOctaveChange: () => {
         /* One string, and the octave shift moves the articulation keyswitches

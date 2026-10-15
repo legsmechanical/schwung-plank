@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the PLANK module for Schwung (Move, ARM64).
+# Build the Plank module for Schwung (Move, ARM64).
 #
 # Auto-uses Docker for cross-compilation. Set CROSS_PREFIX to skip Docker.
 set -e
@@ -10,7 +10,7 @@ IMAGE_NAME="plank-builder"           # this module's own tag: never the shared m
 ID="plank"
 
 if [ -z "$CROSS_PREFIX" ] && [ ! -f "/.dockerenv" ]; then
-    echo "=== PLANK Module Build (via Docker) ==="
+    echo "=== Plank Module Build (via Docker) ==="
     if ! docker image inspect "$IMAGE_NAME" &>/dev/null; then
         echo "Building Docker image (first time only)..."
         docker build -t "$IMAGE_NAME" -f "$SCRIPT_DIR/Dockerfile" "$REPO_ROOT"
@@ -43,7 +43,7 @@ fi
 CROSS_PREFIX="${CROSS_PREFIX:-aarch64-linux-gnu-}"
 cd "$REPO_ROOT"
 
-echo "=== Building PLANK Module ==="
+echo "=== Building Plank Module ==="
 echo "Cross prefix: $CROSS_PREFIX"
 
 # Wipe dist first: every file below is regenerated from src, so anything

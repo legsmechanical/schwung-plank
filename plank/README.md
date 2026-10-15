@@ -1,4 +1,4 @@
-# PLANK
+# Plank
 
 **A physically modeled electric bass for Schwung on the Ableton Move.**
 
@@ -147,10 +147,10 @@ On-device help covers all of the above (Shift+Vol+Menu → Help → Modules).
 
 ---
 
-## PLANK PLAYER's control protocol
+## Plank PLAYER's control protocol
 
-PLANK PLAYER (a separate MIDI effect) plays PLANK the way a bass player would,
-through CCs sent just before each note. With none sent, PLANK plays exactly as
+Plank PLAYER (a separate MIDI effect) plays Plank the way a bass player would,
+through CCs sent just before each note. With none sent, Plank plays exactly as
 it does by hand.
 
 **Per note** (used up by the next note-on): 21 stroke (1-63 down, 64-127 up),

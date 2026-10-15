@@ -1,8 +1,8 @@
-# PLANK AMP
+# Plank AMP
 
 A light bass amp and speaker cabinet for Schwung / Move, as an audio effect.
-Built to sit behind [PLANK](https://github.com/legsmechanical/schwung-plank)
-and PLANK PLAYER; any bass works.
+Built to sit behind [Plank](https://github.com/legsmechanical/schwung-plank)
+and Plank PLAYER; any bass works.
 
 The voices come from four open-source sources:
 
@@ -36,7 +36,7 @@ Cab (DI, 8x10, 4x10, 1x15); Level in the list.
   `tools/fit_phase.py` fits `src/dsp/phase_fit.h`); across every voice,
   cabinet and Bass setting the crossfade never dips more than about 1 dB.
 
-PLANK PLAYER's presets set the amp with CCs 85 voice, 86 gain, 87 bass, 89 mid,
+Plank PLAYER's presets set the amp with CCs 85 voice, 86 gain, 87 bass, 89 mid,
 90 treble, 9 blend, 15 comp, 14 cab, 12 level.
 
     ./scripts/test.sh            # native tests (audio, not readback)

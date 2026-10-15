@@ -1,9 +1,9 @@
 {
   "id": "plank-player",
-  "name": "PLANK PLAYER",
+  "name": "Plank PLAYER",
   "abbrev": "PPLR",
   "version": "0.0.1",
-  "description": "A bass player for PLANK. Shape mode plays what you play the way a genre's bassist would (finger, pick or slap, muting, ghosts, hammer-ons and slides); Pattern mode plays a bass line from a held chord — rock, punk, post-punk, metal, Motown, funk, slap, disco, reggae, dub, blues, walking jazz, bossa, house, hip-hop. Key and tempo from the host.",
+  "description": "A bass player for Plank. Shape mode plays what you play the way a genre's bassist would (finger, pick or slap, muting, ghosts, hammer-ons and slides); Pattern mode plays a bass line from a held chord — rock, punk, post-punk, metal, Motown, funk, slap, disco, reggae, dub, blues, walking jazz, bossa, house, hip-hop. Key and tempo from the host.",
   "author": "legsmechanical",
   "license": "GPL-3.0-or-later",
   "dsp": "dsp.so",
@@ -15,7 +15,7 @@
       "modes": null,
       "levels": {
         "root": {
-          "label": "PLANK PLAYER",
+          "label": "Plank PLAYER",
           "list_param": "preset",
           "count_param": "preset_count",
           "name_param": "preset_name",

@@ -1,6 +1,6 @@
 {
   "version": "0.1.0",
-  "name": "PLANK",
+  "name": "Plank",
   "description": "Physically modeled electric bass monosynth, ported from OneTrick CHONK (Punk Labs LLC). One waveguide string with a movable pickup; finger/pick/slap styles, palm mute, legato, glide and slide keyswitches, alternate picking with down/up voicing, a Ring release control, 5-band EQ and saturation. 9 factory presets. GPL-3.0-or-later.",
   "download_url": "https://github.com/legsmechanical/schwung-plank/releases/download/v0.1.0/plank-module.tar.gz"
 }

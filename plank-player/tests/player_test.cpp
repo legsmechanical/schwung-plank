@@ -1,4 +1,4 @@
-/* Native tests for PLANK PLAYER: drive it with a mock transport and check the
+/* Native tests for Plank PLAYER: drive it with a mock transport and check the
  * MIDI it sends — when, what, and in what order. */
 #include "../src/dsp/player.cpp"
 #include <vector>
@@ -80,7 +80,7 @@ int main() {
     bool roots = !o.empty(); for (auto &e : o) if (e.a != 52) roots = false;
     check(roots, "... every one the root, E on the bottom string (52)");
     check(max_poly() == 1, "... one note at a time");
-    check(last_cc(CC_TECH) == TECH_PICK, "... and PLANK is told the style's technique (a pick)");
+    check(last_cc(CC_TECH) == TECH_PICK, "... and Plank is told the style's technique (a pick)");
     chord_off(E); run(0.5);
     size_t after = evs.size(); run(1.0);
     check(balanced() && evs.size() == after, "letting go stops it, and every note is released");
@@ -147,7 +147,7 @@ int main() {
 
     /* ---- Slap: technique, pops ---- */
     fresh(); api->set_param(inst, "pattern", "Slap: 1A Thumb-Pop Octaves"); chord_on(E); run(2.0);
-    check(last_cc(CC_TECH) == TECH_SLAP, "Slap: PLANK is told to slap");
+    check(last_cc(CC_TECH) == TECH_SLAP, "Slap: Plank is told to slap");
     bool pops = false; for (auto &e : ons()) if (e.a == 64 && e.b == 127) pops = true;
     check(pops, "... the octave is popped (as hard as the hand goes)");
 
@@ -175,7 +175,7 @@ int main() {
     bool oct = false; for (size_t i = m; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].a == 64) oct = true;
     check(oct, "... and plays from it");
 
-    /* ---- Every pattern: plays, stays in PLANK's range, lets go ---- */
+    /* ---- Every pattern: plays, stays in Plank's range, lets go ---- */
     {
         int bad_range = 0, bad_bal = 0, silent = 0, bad_poly = 0;
         for (int i = 0; i < N_PATTERNS; i++) {
@@ -215,7 +215,7 @@ int main() {
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Funk"); run(0.1);
     send(0x90, 40, 100); run(0.25);
     o = ons();
-    check(o.size() == 1 && o[0].a == 52, "Shape: a note below PLANK's range is played an octave up");
+    check(o.size() == 1 && o[0].a == 52, "Shape: a note below Plank's range is played an octave up");
     send(0x80, 40, 0); run(0.25);
     check(balanced(), "... and let go by the key that played it");
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Motown"); run(0.1);
@@ -224,7 +224,7 @@ int main() {
     fresh(); api->set_param(inst, "mode", "Shape"); api->set_param(inst, "style", "Slap"); run(0.1);
     send(0x90, 72, 90); run(0.25); send(0x80, 72, 0); run(0.1);
     api->set_param(inst, "mode", "Off"); evs.clear(); run(0.1);
-    check(count(0xB0, CC_CLEAR) == 1, "Mode Off hands PLANK its own settings back (CC 119)");
+    check(count(0xB0, CC_CLEAR) == 1, "Mode Off hands Plank its own settings back (CC 119)");
     send(0x90, 50, 99);
     check(evs.size() == 2 && evs.back().a == 50 && evs.back().b == 99, "... and passes notes straight through");
 
@@ -245,7 +245,7 @@ int main() {
         check(!bad, "every preset loads its style and pattern");
     }
     fresh(); api->set_param(inst, "preset", "Dub Pressure"); run(0.1);
-    check(last_cc(105) == (20 * 127 + 50) / 100, "a preset sets the bass (PLANK's tone, as an override)");
+    check(last_cc(105) == (20 * 127 + 50) / 100, "a preset sets the bass (Plank's tone, as an override)");
     evs.clear(); chord_on(E);
     check(count(0xB0, 85, 5) == 1 && count(0xB0, 14, 3) == 1, "... and the amp with the next note (voice Sub, 1x15)");
     evs.clear(); chord_off(E); chord_on(E);
@@ -264,7 +264,7 @@ int main() {
 
     /* ---- The pages ---- */
     std::string h = gp("ui_hierarchy");
-    check(h.find("\"root\":{\"label\":\"PLANK PLAYER\",\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\"") != std::string::npos
+    check(h.find("\"root\":{\"label\":\"Plank PLAYER\",\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\"") != std::string::npos
           && h.find("\"presets\"") == std::string::npos && h.find("\"touch\"") != std::string::npos,
           "the presets are on root (the first page); song, hands, touch below it");
 

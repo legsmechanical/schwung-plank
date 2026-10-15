@@ -1,4 +1,4 @@
-"""Fits PLANK AMP's Blend phase match: per voice and cabinet, a polarity and
+"""Fits Plank AMP's Blend phase match: per voice and cabinet, a polarity and
 a delay and up to three first-order all-passes for the DI, to the phase of the amp's low
 band measured by tools/phase_probe (all-passes off). Writes src/dsp/phase_fit.h.
     c++ ... tools/phase_probe.cpp -o build/phase_probe && build/phase_probe > build/phase.txt

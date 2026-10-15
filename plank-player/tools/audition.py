@@ -1,4 +1,4 @@
-"""Renders every built-in preset through PLANK PLAYER -> PLANK -> PLANK AMP
+"""Renders every built-in preset through Plank PLAYER -> Plank -> Plank AMP
 over Am F C G (a bar each), grouped into a few WAVs, with an index of
 where each starts: build/audition/AUDITION.md. Needs build/scenario,
 ../plank/build/render_events and ../plank-amp/build/render_events."""
@@ -16,7 +16,7 @@ GROUPS = [("1 Rock, punk, post-punk, metal", ["Root Rock", "Punk", "Hardcore", "
           ("3 Reggae, roots, jazz, latin", ["One Drop", "Dub", "Ska", "Blues", "Country", "Walking", "Bossa", "Tumbao"]),
           ("4 Electronic", ["House", "Hip-Hop"])]
 os.makedirs("build/audition", exist_ok=True)
-md = ["# PLANK suite audition", "", "Each preset plays Am F C G, a bar each: PLANK PLAYER -> PLANK -> PLANK AMP.", ""]
+md = ["# Plank suite audition", "", "Each preset plays Am F C G, a bar each: Plank PLAYER -> Plank -> Plank AMP.", ""]
 for title, styles in GROUPS:
     pcm = []; t = 0.0; levels = levels if "levels" in dir() else []
     md += ["## " + title, "", "| at | preset | style, pattern | amp | tempo |", "|---|---|---|---|---|"]

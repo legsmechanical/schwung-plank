@@ -1,6 +1,6 @@
 /*
- * PLANK AMP — a light bass amp and speaker cabinet for Schwung / Move. An
- * audio_fx, built to sit behind PLANK (but any bass works).
+ * Plank AMP — a light bass amp and speaker cabinet for Schwung / Move. An
+ * audio_fx, built to sit behind Plank (but any bass works).
  *
  * Six voices: an Ampeg SVT preamp (GxSVT, svt_voice.h), a SansAmp Bass
  * Driver (Bass21, faust/amp_sansamp.dsp), Glass (our CMOS drive,
@@ -54,7 +54,7 @@
 /* ======================================================================== *
  *  Parameters
  * ======================================================================== */
-/* Six amps for the genres PLANK PLAYER plays:
+/* Six amps for the genres Plank PLAYER plays:
  *   Clean    a modern clean head       funk, disco, slap, country
  *   Vintage  a flip-top valve amp      Motown, soul, reggae, jazz
  *   SVT      an Ampeg SVT preamp (GxSVT, svt_voice.h)   rock, punk, metal, Motown
@@ -71,7 +71,7 @@ static const char *kCabOpts[] = {"DI", "8x10", "4x10", "1x15"};
 #define CAB_NONE 0
 
 /* Each voice's output trim, so that switching voice at the same Gain is a
- * change of character, not of loudness: measured with tests/amp_test's PLANK
+ * change of character, not of loudness: measured with tests/amp_test's Plank
  * line at Gain 50, the 4x10, flat EQ, Blend 0, Comp 0, to about -18 dBFS RMS
  * (scripts/test.sh calibrate). */
 static const float kVoiceTrimDb[N_VOICES] = {12.9f, -2.5f, -3.0f, -0.4f, -6.8f, 14.3f};
@@ -211,7 +211,7 @@ static inline float biquad(const bq_t *q, float *z, float x) {
 }
 /* The DI's level against each voice's own lows (after its trim), so that
  * Blend changes how clean the bottom is, not how loud: measured on tests/
- * amp_test's PLANK line, 35-120 Hz, Blend 0 against 100, the 4x10
+ * amp_test's Plank line, 35-120 Hz, Blend 0 against 100, the 4x10
  * (scripts/test.sh calibrate). A driven voice's lows do not follow its trim. */
 /* ... and the DI's PHASE against theirs. Each voice and cabinet turns the
  * low end's phase its own way, and a crossfade between two signals out of
@@ -460,7 +460,7 @@ static int build_params(char *buf, int len) {
 }
 /* One page. The eight knobs are the amp; Level is in the list below them. */
 static int build_hierarchy(char *buf, int len) {
-    int n = snprintf(buf, len, "{\"modes\":null,\"levels\":{\"root\":{\"label\":\"PLANK AMP\",\"params\":");
+    int n = snprintf(buf, len, "{\"modes\":null,\"levels\":{\"root\":{\"label\":\"Plank AMP\",\"params\":");
     n += build_params(buf + n, len - n);
     return n + snprintf(buf + n, len - n, ",\"knobs\":[\"voice\",\"gain\",\"bass\",\"mid\",\"treble\",\"blend\",\"comp\",\"cab\"]}}}");
 }
@@ -492,7 +492,7 @@ static int amp_get_param(void *inst, const char *key, char *buf, int len) {
     if (!a || !key || !buf || len <= 0) return -1;
     if (!strcmp(key, "ui_hierarchy")) return build_hierarchy(buf, len);
     if (!strcmp(key, "chain_params")) return build_params(buf, len);
-    if (!strcmp(key, "name")) return snprintf(buf, len, "PLANK AMP");
+    if (!strcmp(key, "name")) return snprintf(buf, len, "Plank AMP");
     if (!strcmp(key, "state")) {
         int n = snprintf(buf, len, "{");
         for (int i = 0; i < N_PARAMS; i++) n += snprintf(buf + n, len - n, "%s\"%s\":%g", i ? "," : "", PARAMS[i].key, a->value[i]);
@@ -504,11 +504,11 @@ static int amp_get_param(void *inst, const char *key, char *buf, int len) {
     return snprintf(buf, len, "%g", a->value[i]);
 }
 
-/* MIDI: PLANK PLAYER's presets set the amp with these CCs. Both hosts give
+/* MIDI: Plank PLAYER's presets set the amp with these CCs. Both hosts give
  * an audio effect, through move_audio_fx_on_midi, what a MIDI effect returns
  * when a note arrives — so PLAYER sends them with the first note after a
  * preset loads, before that note sounds. A CC here is the same as turning the
- * knob: it is saved with the set. Numbers PLANK ignores. */
+ * knob: it is saved with the set. Numbers Plank ignores. */
 enum { AMP_CC_BLEND = 9, AMP_CC_LEVEL = 12, AMP_CC_CAB = 14, AMP_CC_COMP = 15,
        AMP_CC_VOICE = 85, AMP_CC_GAIN = 86, AMP_CC_BASS = 87, AMP_CC_MID = 89, AMP_CC_TREBLE = 90 };
 

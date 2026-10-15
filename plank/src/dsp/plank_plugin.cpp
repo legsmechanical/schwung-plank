@@ -1,5 +1,5 @@
 /*
- * PLANK — Schwung plugin_api_v2 wrapper around OneTrick CHONK's Faust DSP.
+ * Plank — Schwung plugin_api_v2 wrapper around OneTrick CHONK's Faust DSP.
  *
  * Upstream: OneTrick CHONK 1.0.0, Punk Labs LLC, GPL-3.0-or-later
  * (https://punklabs.com/ot-chonk). The synth IS the Faust code: bass.dsp is a
@@ -107,7 +107,7 @@ static const host_api_v1_t *g_host = NULL;
 
 #define PLANK_MAX_HELD 32
 
-/* ---- Protocol: what PLANK PLAYER sends ahead of a note-on --------------- *
+/* ---- Protocol: what Plank PLAYER sends ahead of a note-on --------------- *
  * Per-note (used up by the next note-on):
  *   21 stroke    0 = alt pick decides, 1..63 down, 64..127 up
  *   31 ghost     >=64: a dead note (full mute, quieter)
@@ -292,7 +292,7 @@ typedef struct {
     FAUSTFLOAT *zone_bass[PLANK_PARAM_COUNT];
     FAUSTFLOAT *zone_out[PLANK_PARAM_COUNT];
     float       value[PLANK_PARAM_COUNT];      /* display units */
-    /* Protocol overrides (PLANK PLAYER). Never saved; see eff(). */
+    /* Protocol overrides (Plank PLAYER). Never saved; see eff(). */
     float       ov[PLANK_PARAM_COUNT];
     uint8_t     has_ov[PLANK_PARAM_COUNT];
 
@@ -345,7 +345,7 @@ typedef struct {
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
-/* What a setting is right now: a protocol override if PLANK PLAYER set one,
+/* What a setting is right now: a protocol override if Plank PLAYER set one,
  * else the saved value. Every reader below goes through this; "state" alone
  * reads value[], so an override is never saved into the slot. */
 static float eff(const plank_t *inst, int i) { return inst->has_ov[i] ? inst->ov[i] : inst->value[i]; }
@@ -492,7 +492,7 @@ static int altpick_on(const plank_t *inst) {
 static void advance_pick(plank_t *inst) {
     inst->idle_frames = 0;
     int up = altpick_on(inst) ? inst->next_up : 0;
-    /* PLANK PLAYER names the stroke itself; alternation carries on from it. */
+    /* Plank PLAYER names the stroke itself; alternation carries on from it. */
     if (inst->pn_stroke >= 0) up = inst->pn_stroke;
     if (inst->z_pick_up) *inst->z_pick_up = (FAUSTFLOAT)up;
     inst->next_up = (altpick_on(inst) || inst->pn_stroke >= 0) ? !up : 0;
@@ -526,7 +526,7 @@ static void voice_note_on(plank_t *inst, float note, float velocity) {
     /* ⚠ A release and the next press inside ONE block are the same case: the
      * DSP never sees the Trigger zone at 0, so without the forced edge a
      * repeated note at the same velocity does not pluck. A sequenced line
-     * (PLANK PLAYER's root eighths) does exactly that on every note. */
+     * (Plank PLAYER's root eighths) does exactly that on every note. */
     if (retrig_on(inst) || inst->rearm) {
         if (inst->z_trigger) *inst->z_trigger = 0.0f;
         inst->pending_trigger = (float)velocity;
@@ -595,13 +595,13 @@ static void mono_note_off(plank_t *inst, uint8_t note) {
 }
 
 /* ======================================================================== *
- *  The protocol note-on (PLANK PLAYER)
+ *  The protocol note-on (Plank PLAYER)
  *
  *  Everything a bass player does to ONE note arrives as CCs just before its
  *  note-on and is used up by it: which way the pick moves, how hard the palm
  *  is on the string, whether it is a dead note, a hammer-on or a slide from the
  *  note before, a slide in from below, a fall-off when it is let go. With no
- *  CCs sent this is exactly mono_note_on — playing PLANK by hand is unchanged.
+ *  CCs sent this is exactly mono_note_on — playing Plank by hand is unchanged.
  * ======================================================================== */
 static int clamp_note(int n) { return n < PLANK_MIN_NOTE ? PLANK_MIN_NOTE : (n > PLANK_MAX_NOTE ? PLANK_MAX_NOTE : n); }
 
@@ -740,7 +740,7 @@ static const char *kUiHierarchy =
   * knobs need not appear in its own params, so the row can be what you play
   * while the menu stays the string and four doors.
   */
- "\"root\":{\"label\":\"PLANK\","
+ "\"root\":{\"label\":\"Plank\","
    "\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\","
    "\"knobs\":[\"pickup\",\"bright\",\"tone\",\"thump\",\"sustain\",\"ring\",\"sat\",\"gain\"],"
    "\"params\":["
@@ -1144,7 +1144,7 @@ static int v2_get_param(void *instance, const char *key, char *buf, int buf_len)
 
     if (strcmp(key, "ui_hierarchy") == 0) return snprintf(buf, buf_len, "%s", kUiHierarchy);
     if (strcmp(key, "chain_params") == 0) return build_chain_params(buf, buf_len);
-    if (strcmp(key, "name") == 0) return snprintf(buf, buf_len, "PLANK");
+    if (strcmp(key, "name") == 0) return snprintf(buf, buf_len, "Plank");
     if (strcmp(key, "state") == 0) return build_state(inst, buf, buf_len);
     if (strcmp(key, "preset_count") == 0) return snprintf(buf, buf_len, "%d", preset_count());
     if (strcmp(key, "preset") == 0)
@@ -1167,7 +1167,7 @@ static int v2_get_param(void *instance, const char *key, char *buf, int buf_len)
     const param_def_t *p = find_param(key);
     if (!p) return -1;   /* NEGATIVE for an unknown key: 0 would claim the value is "" */
     int i = (int)(p - PARAMS);
-    /* What PLANK is playing with: an override if PLANK PLAYER set one, else the
+    /* What Plank is playing with: an override if Plank PLAYER set one, else the
      * saved value. "state" saves only the saved value. */
     float v = eff(inst, i);
     if (p->kind == K_TOGGLE) return snprintf(buf, buf_len, "%d", v >= 0.5f ? 1 : 0);

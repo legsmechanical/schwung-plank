@@ -1,4 +1,4 @@
-"""On-device check of the PLANK suite (PLANK + PLANK PLAYER + PLANK AMP) in a
+"""On-device check of the Plank suite (Plank + Plank PLAYER + Plank AMP) in a
 real stock-Schwung chain, through the schwung test bus. Uses SLOT 0: whatever
 synth is there is saved (module + state, to a file on the device), the slot is
 emptied for the test, and the synth is put back and its state compared after.
@@ -74,11 +74,11 @@ with SchwungBus() as bus:
         put(bus, "synth:module", "")
         bus.wait_frame(30)
 
-        # ---- PLANK alone ----
+        # ---- Plank alone ----
         put(bus, "synth:module", "plank")
-        hier = wait_for(bus, "synth:ui_hierarchy", lambda v: "PLANK" in v)
-        check(bool(hier and "PLANK" in hier), "PLANK loads into a stock slot and serves its pages")
-        # The stock host never unloads a synth's library: a PLANK loaded
+        hier = wait_for(bus, "synth:ui_hierarchy", lambda v: "Plank" in v)
+        check(bool(hier and "Plank" in hier), "Plank loads into a stock slot and serves its pages")
+        # The stock host never unloads a synth's library: a Plank loaded
         # before an install keeps running the OLD code until the host restarts.
         rx = rd(bus, "synth:rx_debug")
         if rx is None:
@@ -96,41 +96,41 @@ with SchwungBus() as bus:
         check(near(rd(bus, "synth:tone"), 50), "... and CC 119 hands it back (%s)" % rd(bus, "synth:tone"))
         check(rd(bus, "synth:ring") == "0.000", "a setting can be written and read back")
 
-        # ---- PLANK PLAYER in front ----
+        # ---- Plank PLAYER in front ----
         put(bus, "midi_fx1:module", "plank-player")
         ok = wait_for(bus, "midi_fx_count", lambda v: v == "1") == "1"
-        check(ok, "PLANK PLAYER loads as the slot's MIDI effect")
+        check(ok, "Plank PLAYER loads as the slot's MIDI effect")
         put(bus, "midi_fx1:mode", "Pattern"); put(bus, "midi_fx1:style", "Dub"); bus.wait_frame(20)
         check(rd(bus, "midi_fx1:pattern") == "1A" and rd(bus, "midi_fx1:groove") == "Deep Line", "Style Dub brings its first pattern (1A, Groove Deep Line)")
         bus.wait_frame(20)
-        check(near(rd(bus, "synth:ring"), 40), "the style's feel reaches PLANK as an override (Ring reads %s, what plays)" % rd(bus, "synth:ring"))
+        check(near(rd(bus, "synth:ring"), 40), "the style's feel reaches Plank as an override (Ring reads %s, what plays)" % rd(bus, "synth:ring"))
         put(bus, "midi_fx1:style", "Root Rock"); bus.wait_frame(20)
         for n in (52, 56, 59): note(bus, n, True)
-        bus.wait_frame(120)               # ~2 s of the line; PLANK has no gate readout, the ear checks it
-        check(rd(bus, "synth:style") == "2", "Root Rock: PLANK is told to use a pick (Style reads Pick)")
+        bus.wait_frame(120)               # ~2 s of the line; Plank has no gate readout, the ear checks it
+        check(rd(bus, "synth:style") == "2", "Root Rock: Plank is told to use a pick (Style reads Pick)")
         for n in (52, 56, 59): note(bus, n, False)
         bus.wait_frame(40)
 
         put(bus, "midi_fx1:mode", "Shape"); put(bus, "midi_fx1:style", "Slap"); bus.wait_frame(10)
         bus.wait_frame(10)
-        check(rd(bus, "synth:style") == "3", "Shape, Slap: PLANK is told to slap (Style reads Slap)")
+        check(rd(bus, "synth:style") == "3", "Shape, Slap: Plank is told to slap (Style reads Slap)")
         print("      player key from the host: %s, tempo %s" % (rd(bus, "midi_fx1:key_now"), rd(bus, "midi_fx1:tempo_now")))
         check(rd(bus, "midi_fx1:key_now") not in (None, ""), "the player reads a key (Move's, or Off when the host gives none)")
 
-        # ---- PLANK AMP after it, and a built-in preset that sets all three ----
+        # ---- Plank AMP after it, and a built-in preset that sets all three ----
         put(bus, "fx1:module", "plank-amp")
         v = wait_for(bus, "fx1:voice", lambda v: v != "")
-        check(v == "Rock", "PLANK AMP loads after them (voice %s)" % v)
+        check(v == "Rock", "Plank AMP loads after them (voice %s)" % v)
         n = rd(bus, "midi_fx1:preset_count")
         check(n is not None and int(n) >= 30, "PLAYER serves its built-in presets (%s)" % n)
         put(bus, "midi_fx1:preset", "Dub Pressure"); bus.wait_frame(30)
         check(rd(bus, "midi_fx1:preset_name") == "Dub Pressure" and near(rd(bus, "synth:tone"), 20),
-              "a preset loads: PLAYER on it, PLANK's tone set (%s)" % rd(bus, "synth:tone"))
+              "a preset loads: PLAYER on it, Plank's tone set (%s)" % rd(bus, "synth:tone"))
         note(bus, 45, True, 110); bus.wait_frame(30); note(bus, 45, False); bus.wait_frame(30)
         check(rd(bus, "fx1:voice") == "Sub" and rd(bus, "fx1:cab") == "1x15",
-              "... and the first note takes its amp to PLANK AMP (voice %s, cab %s)" % (rd(bus, "fx1:voice"), rd(bus, "fx1:cab")))
+              "... and the first note takes its amp to Plank AMP (voice %s, cab %s)" % (rd(bus, "fx1:voice"), rd(bus, "fx1:cab")))
         put(bus, "midi_fx1:mode", "Off"); bus.wait_frame(20)
-        check(rd(bus, "synth:tone") == "50.000" and rd(bus, "synth:ring") == "0.000", "Mode Off hands PLANK its own settings back")
+        check(rd(bus, "synth:tone") == "50.000" and rd(bus, "synth:ring") == "0.000", "Mode Off hands Plank its own settings back")
     finally:
         put(bus, "fx1:module", "")
         put(bus, "midi_fx1:module", "")

@@ -1,6 +1,6 @@
 {
   "id": "plank",
-  "name": "PLANK",
+  "name": "Plank",
   "abbrev": "PLNK",
   "version": "0.1.0",
   "description": "Physically modeled electric bass monosynth, ported from OneTrick CHONK (Punk Labs LLC). Waveguide string with movable pickup, finger/pick/slap styles, mute, legato, glide, slide and alternate picking. Ring release control, 5-band EQ and saturation. 9 factory presets.",
@@ -22,7 +22,7 @@
     "modes": null,
     "levels": {
       "root": {
-        "label": "PLANK",
+        "label": "Plank",
         "list_param": "preset",
         "count_param": "preset_count",
         "name_param": "preset_name",

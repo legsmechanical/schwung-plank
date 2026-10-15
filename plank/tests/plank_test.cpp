@@ -1,5 +1,5 @@
 /*
- * Host-side tests for the PLANK wrapper: build native, run on the workstation.
+ * Host-side tests for the Plank wrapper: build native, run on the workstation.
  *
  *   ./scripts/test.sh
  *
@@ -100,7 +100,7 @@ static float pitch_hz(const std::vector<float> &x, size_t a, size_t n) {
 static float semis(float hz, float ref) { return 12.0f * log2f(hz / ref); }
 
 static void protocol_tests(plugin_api_v2_t *api) {
-    printf("\n-- protocol (PLANK PLAYER) --\n");
+    printf("\n-- protocol (Plank PLAYER) --\n");
     void *inst = api->create_instance(NULL, NULL);
     const int B = 128;
     int16_t buf[B * 2];

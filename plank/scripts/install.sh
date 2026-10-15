@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Install the PLANK module to Move over the USB-ethernet tether (or WiFi).
+# Install the Plank module to Move over the USB-ethernet tether (or WiFi).
 # Set MOVE_HOST to override (default ableton@move.local).
 #
-# A dsp.so swap loads fresh on the next instantiation; if PLANK is loaded,
+# A dsp.so swap loads fresh on the next instantiation; if Plank is loaded,
 # swap it out and back in, or restart the host.
 set -e
 
@@ -19,7 +19,7 @@ if [ ! -d "dist/$ID" ]; then
     exit 1
 fi
 
-echo "=== Installing PLANK Module -> $MOVE_HOST ==="
+echo "=== Installing Plank Module -> $MOVE_HOST ==="
 ssh "$MOVE_HOST" "mkdir -p $DEST"
 # Copy to a temp name and atomic mv. Scp'ing directly over a live dlopen'd
 # dsp.so overwrites the mapped inode in place and wedges the host.

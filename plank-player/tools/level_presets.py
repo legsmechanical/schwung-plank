@@ -1,4 +1,4 @@
-"""Renders every built-in preset through PLANK PLAYER -> PLANK -> PLANK AMP and
+"""Renders every built-in preset through Plank PLAYER -> Plank -> Plank AMP and
 writes tools/preset_levels.json: the amp Level (dB) that brings each to the
 same loudness, keeping 1.5 dB of headroom. Loudness is how loud the NOTES are (the 90th percentile of
 50 ms RMS windows), so a sparse groove is not mistaken for a quiet sound.

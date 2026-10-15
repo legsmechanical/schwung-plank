@@ -1,5 +1,5 @@
-/* Puts a mono int16 render (PLANK's, from its tests/render_events) through
- * PLANK AMP, applying the CCs in the event file at their frames — PLANK
+/* Puts a mono int16 render (Plank's, from its tests/render_events) through
+ * Plank AMP, applying the CCs in the event file at their frames — Plank
  * PLAYER's presets set the amp that way — and writes a 16-bit stereo WAV.
  *   render_events events.txt in.raw out.wav [key=value ...] */
 #include "../src/dsp/amp_plugin.cpp"
