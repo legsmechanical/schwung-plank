@@ -38,7 +38,7 @@
 #include "generated/dsp_amp_clean.hpp"
 #include "generated/dsp_amp_vintage.hpp"
 #include "svt_voice.h"           /* Ampeg SVT preamp: GxSVT, GPL-3.0 */
-#include "generated/dsp_amp_grit.hpp"
+#include "generated/dsp_amp_sansamp.hpp"   /* SansAmp Bass Driver: Bass21 (bass21.dsp AGPL-3.0+) */
 #include "generated/dsp_amp_glass.hpp"
 #include "generated/dsp_amp_sub.hpp"
 #include "bass_cabs.h"
@@ -58,10 +58,10 @@
  *   Clean    a modern clean head       funk, disco, slap, country
  *   Vintage  a flip-top valve amp      Motown, soul, reggae, jazz
  *   SVT      an Ampeg SVT preamp (GxSVT, svt_voice.h)   rock, punk, metal, Motown
- *   Grit     a tube-emulating drive    post-punk, goth, garage, new wave
+ *   SansAmp  a Tech 21 Bass Driver DI (Bass21, amp_sansamp.dsp)  post-punk, goth, garage, new wave
  *   Glass    a Microtubes-style CMOS bass drive (amp_glass.dsp)   metal, hardcore, modern
  *   Sub      round and deep            dub, hip-hop, house */
-static const char *kVoiceOpts[] = {"Clean", "Vintage", "SVT", "Grit", "Glass", "Sub"};
+static const char *kVoiceOpts[] = {"Clean", "Vintage", "SVT", "SansAmp", "Glass", "Sub"};
 #define N_VOICES 6
 /* DI is no cabinet: the amp straight into the desk. */
 /* The cabinets are models built from bass speakers' published data
@@ -74,7 +74,7 @@ static const char *kCabOpts[] = {"DI", "8x10", "4x10", "1x15"};
  * change of character, not of loudness: measured with tests/amp_test's CHONK
  * line at Gain 50, the 4x10, flat EQ, Blend 0, Comp 0, to about -18 dBFS RMS
  * (scripts/test.sh calibrate). */
-static const float kVoiceTrimDb[N_VOICES] = {12.9f, -2.5f, 3.3f, -16.2f, -10.0f, 14.3f};
+static const float kVoiceTrimDb[N_VOICES] = {12.9f, -2.5f, 3.3f, 2.0f, -10.0f, 14.3f};
 
 enum Kind { K_ENUM, K_NUM };
 typedef struct {
@@ -141,7 +141,7 @@ static dsp *new_voice(int v) {
         case 0: return new (std::nothrow) DSP_Amp_clean();
         case 1: return new (std::nothrow) DSP_Amp_vintage();
         case 2: return new (std::nothrow) SvtVoice();
-        case 3: return new (std::nothrow) DSP_Amp_grit();
+        case 3: return new (std::nothrow) DSP_Amp_sansamp();
         case 4: return new (std::nothrow) DSP_Amp_glass();
         default: return new (std::nothrow) DSP_Amp_sub();
     }
@@ -223,7 +223,7 @@ static inline float biquad(const bq_t *q, float *z, float x) {
 typedef struct { float sign; int delay; float fc[3]; } phase_fit_t;
 #include "phase_fit.h"
 
-static const float kDiMatchDb[N_VOICES] = {6.5f, 6.7f, 2.9f, 4.8f, 6.5f, 7.2f};
+static const float kDiMatchDb[N_VOICES] = {6.5f, 6.7f, 2.9f, 7.3f, 6.5f, 7.2f};
 
 static void set_value(amp_t *a, int i, float v) {
     const param_def_t *p = &PARAMS[i];

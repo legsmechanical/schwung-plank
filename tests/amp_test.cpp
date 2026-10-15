@@ -65,7 +65,7 @@ static std::vector<int16_t> take(const char *k1, const char *v1, const char *k2 
 
 int main(int argc, char **argv) {
     api = move_audio_fx_init_v2(NULL);
-    const char *voices[6] = {"Clean", "Vintage", "SVT", "Grit", "Glass", "Sub"};
+    const char *voices[6] = {"Clean", "Vintage", "SVT", "SansAmp", "Glass", "Sub"};
     auto base = [&](const char *voice) { fresh(); api->set_param(inst, "voice", voice); api->set_param(inst, "blend", "0"); api->set_param(inst, "comp", "0"); };
 
     if (argc > 1 && !strcmp(argv[1], "calibrate")) {
@@ -177,10 +177,10 @@ int main(int argc, char **argv) {
     { fresh(); auto y = run(chord(1.0)); bool same = true; for (size_t i = 0; i < y.size(); i += 2) if (y[i] != y[i + 1]) same = false;
       check(same, "mono out, both channels identical"); }
 
-    fresh(); api->set_param(inst, "voice", "Grit"); api->set_param(inst, "treble", "77"); api->set_param(inst, "blend", "30");
+    fresh(); api->set_param(inst, "voice", "SansAmp"); api->set_param(inst, "treble", "77"); api->set_param(inst, "blend", "30");
     char st[1024]; api->get_param(inst, "state", st, sizeof st);
     fresh(); api->set_param(inst, "state", st); char b[64];
-    api->get_param(inst, "voice", b, sizeof b); bool v_ok = !strcmp(b, "Grit");
+    api->get_param(inst, "voice", b, sizeof b); bool v_ok = !strcmp(b, "SansAmp");
     api->get_param(inst, "treble", b, sizeof b); bool t_ok = atoi(b) == 77;
     api->get_param(inst, "blend", b, sizeof b);
     check(v_ok && t_ok && atoi(b) == 30, "state: voice, an EQ setting and Blend come back");
