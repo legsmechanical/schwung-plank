@@ -7,8 +7,8 @@ pickup, tone, brightness, thump — sent as overrides, never saved into CHONK)
 and the amp (CHONK AMP, sent with the first note). Several presets per style
 on different grooves, so a song can move between them.
 
-CHONK AMP voices: 0 Clean, 1 Vintage, 2 Rock, 3 Grit, 4 Fuzz, 5 Sub
-CHONK AMP cabs:   0 DI, 1 4x10, 2 2x10, 3 1x15, 4 Bassman
+CHONK AMP voices: 0 Clean, 1 Vintage, 2 Rock, 3 Grit, 4 Glass, 5 Sub
+CHONK AMP cabs:   0 DI, 1 8x10, 2 4x10, 3 1x15
 """
 import json, os
 
@@ -47,8 +47,8 @@ PRESETS = [
  ("Stax Pocket",      "Stax",        "1A Pocket",          "pbass",  amp(1, 35, 60, 50, 40, 65, 45, 3)),
  ("Funk on the One",  "Funk",        "1A On the One",      "jazz",   amp(0, 30, 60, 45, 60, 60, 55, 2)),
  ("Funk Slinky",      "Funk",        "4A Slinky",          "jazz",   amp(0, 30, 60, 45, 60, 60, 55, 2)),
- ("Slap Octaves",     "Slap",        "1A Thumb-Pop Octaves","slap",  amp(0, 25, 65, 35, 70, 60, 65, 4)),
- ("Slap Ghosts",      "Slap",        "3A Ghosted Groove",  "slap",   amp(0, 25, 65, 35, 70, 60, 65, 4)),
+ ("Slap Octaves",     "Slap",        "1A Thumb-Pop Octaves","slap",  amp(0, 25, 65, 35, 70, 60, 65, 2)),
+ ("Slap Ghosts",      "Slap",        "3A Ghosted Groove",  "slap",   amp(0, 25, 65, 35, 70, 60, 65, 2)),
  ("Disco Octaves",    "Disco",       "1A Octaves",         "jazz",   amp(0, 25, 55, 50, 60, 60, 55, 2)),
  ("Chic Walk",        "Disco",       "3A Chic Walk",       "jazz",   amp(0, 25, 55, 50, 60, 60, 55, 2)),
  ("Afrobeat Ostinato","Afrobeat",    "1A Ostinato",        "pbass",  amp(1, 30, 60, 55, 45, 65, 45, 3)),
