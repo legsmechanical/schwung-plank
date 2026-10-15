@@ -16,8 +16,8 @@
  *   Blend   a crossover at 200 Hz: below it, the amp's lows crossfade to a
  *           clean DI's; above it, always the amp. A driven voice keeps its
  *           grit on top while the fundamental stays clean and whole, as a
- *           modern bass drive does it. The cabinets that roll off below 80 Hz
- *           get their bottom octave back the same way.
+ *           modern bass drive does it — and like one, it sits in front of
+ *           the cabinet: the clean lows still go through the box.
  *           It is a crossfade, not a sum: each voice shifts the low end's
  *           phase its own way (measured -160..+135 degrees at 50 Hz), so a
  *           DI ADDED under the amp cancelled on some voices.
@@ -229,7 +229,7 @@ static inline float biquad(const bq_t *q, float *z, float x) {
 typedef struct { float sign; int delay; float fc[3]; } phase_fit_t;
 #include "phase_fit.h"
 
-static const float kDiMatchDb[N_VOICES] = {6.1f, 6.2f, 3.0f, 7.8f, 6.8f, 7.1f};
+static const float kDiMatchDb[N_VOICES] = {6.5f, 6.7f, 3.1f, 8.1f, 7.3f, 7.6f};
 
 static void set_value(amp_t *a, int i, float v) {
     const param_def_t *p = &PARAMS[i];
@@ -408,6 +408,15 @@ static void amp_process(void *inst, int16_t *audio, int frames) {
         float g = a->out_g, bl = a->blend_g;
         for (int i = 0; i < n; i++) {
             float v = y[i];
+            /* Blend: the amp's lows crossfade to the DI's; its highs stay. In
+             * FRONT of the cabinet, as a blend pedal sits in front of the amp's
+             * speaker: the clean lows still go through the box. (Mixed after
+             * it, they were a desk DI under the mic, and the low end — where
+             * a cabinet is most itself — sounded like no cabinet at all.) */
+            v *= g;
+            float lo = biquad(&kLP, a->zal[1], biquad(&kLP, a->zal[0], v));
+            float hi = biquad(&kHP, a->zah[1], biquad(&kHP, a->zah[0], v));
+            v = hi + lo * (1.0f - bl) + di[i] * bl;
             /* the cabinet */
             if (a->cab >= 0) {
                 double u = v;
@@ -426,11 +435,7 @@ static void amp_process(void *inst, int16_t *audio, int frames) {
                 if (++a->cab_pos == L) a->cab_pos = 0;
                 v = acc;
             }
-            /* Blend: the amp's lows crossfade to the DI's; its highs stay */
-            v *= g;
-            float lo = biquad(&kLP, a->zal[1], biquad(&kLP, a->zal[0], v));
-            float hi = biquad(&kHP, a->zah[1], biquad(&kHP, a->zah[0], v));
-            y[i] = hi + lo * (1.0f - bl) + di[i] * bl;
+            y[i] = v;
             g += g_inc; bl += b_inc;
             float m = fabsf(y[i]); if (m > peak) peak = m;
         }
