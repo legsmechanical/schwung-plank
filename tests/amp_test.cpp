@@ -65,7 +65,7 @@ static std::vector<int16_t> take(const char *k1, const char *v1, const char *k2 
 
 int main(int argc, char **argv) {
     api = move_audio_fx_init_v2(NULL);
-    const char *voices[6] = {"Clean", "Vintage", "Rock", "Grit", "Glass", "Sub"};
+    const char *voices[6] = {"Clean", "Vintage", "SVT", "Grit", "Glass", "Sub"};
     auto base = [&](const char *voice) { fresh(); api->set_param(inst, "voice", voice); api->set_param(inst, "blend", "0"); api->set_param(inst, "comp", "0"); };
 
     if (argc > 1 && !strcmp(argv[1], "calibrate")) {

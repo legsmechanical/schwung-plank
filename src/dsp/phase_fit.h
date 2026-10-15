@@ -9,10 +9,10 @@ static const phase_fit_t kPhaseFit[] = {
     {1.0f, 260, {49.9f, 43.3f, 43.3f}},   /* voice 1 cab 1: worst 30 deg */
     {-1.0f, 388, {32.7f, 32.7f, 32.7f}},   /* voice 1 cab 2: worst 39 deg */
     {1.0f, 292, {66.2f, 57.5f, 57.5f}},   /* voice 1 cab 3: worst 59 deg */
-    {1.0f, 228, {178.0f, 116.5f, 37.6f}},   /* voice 2 cab 0: worst 11 deg */
-    {1.0f, 380, {24.6f, 24.6f, 24.6f}},   /* voice 2 cab 1: worst 12 deg */
-    {1.0f, 400, {43.3f, 43.3f, 37.6f}},   /* voice 2 cab 2: worst 39 deg */
-    {1.0f, 400, {37.6f, 32.7f, 32.7f}},   /* voice 2 cab 3: worst 37 deg */
+    {-1.0f, 20, {1963.8f, 87.8f, 0.0f}},   /* voice 2 cab 0: worst 6 deg */
+    {-1.0f, 60, {134.2f, 43.3f, 6.0f}},   /* voice 2 cab 1: worst 3 deg */
+    {1.0f, 148, {24.6f, 24.6f, 24.6f}},   /* voice 2 cab 2: worst 14 deg */
+    {-1.0f, 60, {57.5f, 49.9f, 49.9f}},   /* voice 2 cab 3: worst 12 deg */
     {-1.0f, 376, {32.7f, 18.6f, 0.0f}},   /* voice 3 cab 0: worst 22 deg */
     {1.0f, 388, {49.9f, 37.6f, 24.6f}},   /* voice 3 cab 1: worst 50 deg */
     {-1.0f, 508, {24.6f, 24.6f, 24.6f}},   /* voice 3 cab 2: worst 73 deg */
