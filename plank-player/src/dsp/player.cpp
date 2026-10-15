@@ -363,7 +363,7 @@ static const struct { const char *key; int cc; } kBass[] = {     /* value 0..100
 static const struct { const char *key; int cc; int lo, hi; } kAmp[] = {      /* value lo..hi */
     {"voice", 85, 0, 5}, {"gain", 86, 0, 100}, {"bass", 87, 0, 100}, {"mid", 89, 0, 100},
     {"treble", 90, 0, 100}, {"blend", 9, 0, 100}, {"comp", 15, 0, 100}, {"cab", 14, 0, 4},
-    {"level", 12, -24, 12},
+    {"level", 12, -24, 12}, {"width", 17, 0, 100}, {"room", 16, 0, 100},
 };
 #define N_AMP ((int)(sizeof(kAmp) / sizeof(kAmp[0])))
 #define UNSET (-1000)

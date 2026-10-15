@@ -108,6 +108,26 @@
         "default": 0,
         "step": 1,
         "unit": "dB"
+      },
+      {
+        "key": "width",
+        "name": "Width",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "room",
+        "name": "Room",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "step": 1,
+        "unit": "%"
       }
     ],
     "ui_hierarchy": {
@@ -211,6 +231,26 @@
               "default": 0,
               "step": 1,
               "unit": "dB"
+            },
+            {
+              "key": "width",
+              "name": "Width",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 0,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "room",
+              "name": "Room",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 0,
+              "step": 1,
+              "unit": "%"
             }
           ],
           "knobs": [

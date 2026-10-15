@@ -42,6 +42,8 @@
 #include "generated/dsp_amp_glass.hpp"
 #include "generated/dsp_amp_sub.hpp"
 #include "bass_cabs.h"
+#include "width.h"
+#include "room.h"
 /* The host headers are C11; its layout checks are static_assert in C++. */
 #define _Static_assert static_assert
 #include "audio_fx_api_v2.h"
@@ -94,6 +96,11 @@ static const param_def_t PARAMS[] = {
     {"comp",     "Comp",     NULL,                    K_NUM,    0, 100,  30, "%"},
     {"cab",      "Cab",      NULL,                    K_ENUM,   0,   3,   1, NULL},
     {"level",    "Level",    NULL,       K_NUM,  -24,  12,   0, "dB"},
+    /* Appended, so older state blobs keep their order. Width: the amp made
+     * stereo above 250 Hz (width.h); Room: the space the cabinet is played
+     * in (room.h). Both 0: mono and dry, one miked cabinet. */
+    {"width",    "Width",    NULL,                    K_NUM,    0, 100,   0, "%"},
+    {"room",     "Room",     NULL,                    K_NUM,    0, 100,   0, "%"},
 };
 #define N_PARAMS ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
 
@@ -176,6 +183,8 @@ typedef struct {
     float       cab_rev[CAB_TEX_TAPS];      /* its texture FIR, reversed: a forward dot product */
     float       cab_hist[2 * CAB_TEX_TAPS]; int cab_pos;   /* doubled ring: a contiguous window */
     float       out_g;                /* the output gain, approached across a block */
+    width_t     width;
+    room_t      room;
     int         quiet;                /* blocks of silence in and out: stop computing */
     int         live;                 /* has played audio: a voice change crossfades */
 } amp_t;
@@ -270,6 +279,7 @@ static void *amp_create(const char *dir, const char *cfg) {
         hb_init(&a->down[k]);
     }
     hb_init(&a->up);
+    width_init(&a->width); room_init(&a->room);
     memset(a->zdl, 0, sizeof a->zdl); memset(a->zal, 0, sizeof a->zal); memset(a->zah, 0, sizeof a->zah);
     a->env = 0.0f; a->comp_g = 1.0f;
     memset(a->ap_z, 0, sizeof a->ap_z); a->ap_for = -2; a->no_ap = 0;
@@ -437,15 +447,16 @@ static void amp_process(void *inst, int16_t *audio, int frames) {
             }
             y[i] = v;
             g += g_inc; bl += b_inc;
-            float m = fabsf(y[i]); if (m > peak) peak = m;
         }
         a->out_g = g_to; a->blend_g = b_to;
-
-        for (int i = 0; i < n; i++) {
-            /* Mono, like one miked cabinet. Hard clip at full scale: wrapping
-             * an int16 turns an overshoot into a click. */
-            int16_t v = (int16_t)lrintf(clampf(y[i], -1.0f, 1.0f) * 32767.0f);
-            blk[2 * i] = blk[2 * i + 1] = v;
+        /* Width and Room: at 0 both, mono and dry, like one miked cabinet */
+        float lr[2 * AMP_BLOCK];
+        width_process(&a->width, val(a, "width"), y, lr, n);
+        room_process(&a->room, val(a, "room"), y, lr, n);
+        for (int i = 0; i < 2 * n; i++) {
+            float m = fabsf(lr[i]); if (m > peak) peak = m;
+            /* Hard clip at full scale: wrapping an int16 turns an overshoot into a click. */
+            blk[i] = (int16_t)lrintf(clampf(lr[i], -1.0f, 1.0f) * 32767.0f);
         }
         if (silent && peak < 1.0e-5f) { if (a->quiet < AMP_SLEEP_BLOCKS) a->quiet++; }
         else a->quiet = 0;
@@ -475,7 +486,7 @@ static int build_params(char *buf, int len) {
     for (int i = 0; i < N_PARAMS && n < len - 512; i++) { if (i) n += snprintf(buf + n, len - n, ","); n += param_json(buf + n, len - n, i); }
     return n + snprintf(buf + n, len - n, "]");
 }
-/* One page. The eight knobs are the amp; Level is in the list below them. */
+/* One page. The eight knobs are the amp; Level, Width and Room are in the list below them. */
 static int build_hierarchy(char *buf, int len) {
     int n = snprintf(buf, len, "{\"modes\":null,\"levels\":{\"root\":{\"label\":\"Plank AMP\",\"params\":");
     n += build_params(buf + n, len - n);
@@ -526,7 +537,7 @@ static int amp_get_param(void *inst, const char *key, char *buf, int len) {
  * when a note arrives — so PLAYER sends them with the first note after a
  * preset loads, before that note sounds. A CC here is the same as turning the
  * knob: it is saved with the set. Numbers Plank ignores. */
-enum { AMP_CC_BLEND = 9, AMP_CC_LEVEL = 12, AMP_CC_CAB = 14, AMP_CC_COMP = 15,
+enum { AMP_CC_BLEND = 9, AMP_CC_LEVEL = 12, AMP_CC_CAB = 14, AMP_CC_COMP = 15, AMP_CC_ROOM = 16, AMP_CC_WIDTH = 17,
        AMP_CC_VOICE = 85, AMP_CC_GAIN = 86, AMP_CC_BASS = 87, AMP_CC_MID = 89, AMP_CC_TREBLE = 90 };
 
 extern "C" void move_audio_fx_on_midi(void *inst, const uint8_t *msg, int len, int source) {
@@ -538,6 +549,8 @@ extern "C" void move_audio_fx_on_midi(void *inst, const uint8_t *msg, int len, i
     switch (msg[1]) {
         case AMP_CC_VOICE:    key = "voice";    to = v; break;
         case AMP_CC_CAB:      key = "cab";      to = v; break;
+        case AMP_CC_ROOM:     key = "room";     to = pct; break;
+        case AMP_CC_WIDTH:    key = "width";    to = pct; break;
         case AMP_CC_GAIN:     key = "gain";     to = pct; break;
         case AMP_CC_BASS:     key = "bass";     to = pct; break;
         case AMP_CC_MID:      key = "mid";      to = pct; break;

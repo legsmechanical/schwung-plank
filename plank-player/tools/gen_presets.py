@@ -45,6 +45,16 @@ def amp(voice, drive, bass=0, mid=0, treble=0, blend=50, comp=40, cab="8x10"):
     return dict(voice=VOICE[voice], gain=DRIVE[voice][drive], bass=eq(bass), mid=eq(mid), treble=eq(treble),
                 blend=blend, comp=comp, cab=CAB[cab], level=0)
 
+# Plank AMP's Room and Width, by style. A bass wants less room than a guitar
+# (its lows stay dry in any case: the room is fed from 220 Hz up), and Width
+# only where the bass is a voice of its own, as in post-punk and goth.
+ROOM = {"Dub": 30, "One Drop": 25, "Doom": 25, "Goth": 30, "Post-Punk": 30, "Indie": 25,
+        "Motown": 25, "Stax": 25, "Walking": 30, "Bossa": 25, "Tumbao": 25, "Blues": 25,
+        "Country": 20, "Root Rock": 20, "Motorik": 20, "New Wave": 20, "Afrobeat": 20,
+        "Garage": 20, "Ska": 20, "Punk": 15, "Hardcore": 12, "Gallop": 12, "Thrash": 12,
+        "Funk": 15, "Slap": 15, "Disco": 15, "Minneapolis": 15, "House": 10, "Hip-Hop": 10}
+WIDTH = {"Goth": 25, "Post-Punk": 20, "Dub": 15}
+
 # (name, style, pattern, bass, amp)
 PRESETS = [
  ("Rock Solid",       "Root Rock",   "1A Root 8ths",        "pbass",  amp("SVT", "warm", 5, 10, 0, 60, 45, "8x10")),
@@ -101,6 +111,7 @@ for name, style, pat, bass, a in PRESETS:
     names.add(name)
     st = {"v": 1, "sty": style, "pat": pat, "mode": 2}
     for k, v in BASS[bass].items(): st["b_" + k] = v
+    a = dict(a); a["width"] = WIDTH.get(style, 0); a["room"] = ROOM[style]
     for k, v in a.items(): st["a_" + k] = v
     rows.append((name, json.dumps(st, separators=(",", ":"))))
 
