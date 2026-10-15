@@ -1,0 +1,232 @@
+{
+  "id": "chonk-amp",
+  "name": "CHONK AMP",
+  "abbrev": "CAMP",
+  "version": "0.1.0",
+  "description": "A light bass amp and cabinet built from Guitarix's tube, tone-stack and cabinet models: Clean, Vintage (flip-top), Rock (valve stack), Grit (tube drive), Fuzz and Sub, with a compressor in front and Blend, which keeps the lows clean under a driven voice.",
+  "author": "legsmechanical",
+  "license": "GPL-3.0-or-later",
+  "dsp": "chonk-amp.so",
+  "api_version": 2,
+  "capabilities": {
+    "chainable": true,
+    "component_type": "audio_fx",
+    "audio_in": true,
+    "chain_params": [
+      {
+        "key": "voice",
+        "name": "Voice",
+        "type": "enum",
+        "options": [
+          "Clean",
+          "Vintage",
+          "Rock",
+          "Grit",
+          "Fuzz",
+          "Sub"
+        ],
+        "default": "Rock"
+      },
+      {
+        "key": "gain",
+        "name": "Gain",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "bass",
+        "name": "Bass",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "mid",
+        "name": "Mid",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "treble",
+        "name": "Treble",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "blend",
+        "name": "Blend",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "comp",
+        "name": "Comp",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 30,
+        "step": 1,
+        "unit": "%"
+      },
+      {
+        "key": "cab",
+        "name": "Cab",
+        "type": "enum",
+        "options": [
+          "DI",
+          "4x10",
+          "2x10",
+          "1x15",
+          "Bassman"
+        ],
+        "default": "4x10"
+      },
+      {
+        "key": "level",
+        "name": "Level",
+        "type": "int",
+        "min": -24,
+        "max": 12,
+        "default": 0,
+        "step": 1,
+        "unit": "dB"
+      }
+    ],
+    "ui_hierarchy": {
+      "modes": null,
+      "levels": {
+        "root": {
+          "label": "CHONK AMP",
+          "params": [
+            {
+              "key": "voice",
+              "name": "Voice",
+              "type": "enum",
+              "options": [
+                "Clean",
+                "Vintage",
+                "Rock",
+                "Grit",
+                "Fuzz",
+                "Sub"
+              ],
+              "default": "Rock"
+            },
+            {
+              "key": "gain",
+              "name": "Gain",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "bass",
+              "name": "Bass",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "mid",
+              "name": "Mid",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "treble",
+              "name": "Treble",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "blend",
+              "name": "Blend",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 50,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "comp",
+              "name": "Comp",
+              "type": "int",
+              "min": 0,
+              "max": 100,
+              "default": 30,
+              "step": 1,
+              "unit": "%"
+            },
+            {
+              "key": "cab",
+              "name": "Cab",
+              "type": "enum",
+              "options": [
+                "DI",
+                "4x10",
+                "2x10",
+                "1x15",
+                "Bassman"
+              ],
+              "default": "4x10"
+            },
+            {
+              "key": "level",
+              "name": "Level",
+              "type": "int",
+              "min": -24,
+              "max": 12,
+              "default": 0,
+              "step": 1,
+              "unit": "dB"
+            }
+          ],
+          "knobs": [
+            "voice",
+            "gain",
+            "bass",
+            "mid",
+            "treble",
+            "blend",
+            "comp",
+            "cab"
+          ]
+        }
+      }
+    }
+  }
+}

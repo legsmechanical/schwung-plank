@@ -1,0 +1,60 @@
+{
+ "title": "CHONK AMP",
+ "children": [
+  {
+   "title": "Overview",
+   "lines": [
+    "A light bass amp",
+    "and cabinet, from",
+    "Guitarix models.",
+    "",
+    "Voices are matched",
+    "in loudness: change",
+    "voice, not level."
+   ]
+  },
+  {
+   "title": "Voices",
+   "lines": [
+    "Clean: a modern",
+    "clean head.",
+    "Vintage: a flip-top",
+    "valve amp.",
+    "Rock: a valve rock",
+    "stack.",
+    "Grit: a tube drive.",
+    "Fuzz: fuzz over",
+    "clean lows.",
+    "Sub: round and deep."
+   ]
+  },
+  {
+   "title": "Controls",
+   "lines": [
+    "Gain is drive, not",
+    "volume.",
+    "Bass, Mid, Treble:",
+    "the tone stack.",
+    "Blend: the lows",
+    "under 200 Hz go",
+    "clean (a DI) as you",
+    "turn it up. The",
+    "grit stays on top.",
+    "Comp: a compressor",
+    "in front.",
+    "Cab: DI is none.",
+    "Level is in the",
+    "list."
+   ]
+  },
+  {
+   "title": "Presets",
+   "lines": [
+    "CHONK PLAYER's",
+    "presets set the amp",
+    "too, on the first",
+    "note you play."
+   ]
+  }
+ ]
+}
