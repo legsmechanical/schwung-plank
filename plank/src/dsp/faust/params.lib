@@ -56,6 +56,12 @@ ringTerm = max(ringAmount, articulationRing);
 // string exactly; 50 is a player; 100 a careless one. Read by bass.dsp.
 handsNoise = hslider("[275]Noise[group:Bass][export:Noise][unit:%]", 50, 0, 100, 1) / 100;
 
+// ── SCHWUNG PORT ADDITION (not upstream) ──────────────────────────────
+// Slide_Rate: ms per fret while a slide travels — written by the wrapper for
+// a slide (Slide Time), 0 otherwise (no limit: Glide is upstream's glide).
+// Not a knob of its own; the wrapper owns it.
+slideMsPerFret = nentry("Slide_Rate", 0, 0, 200, 0.1) / 1000;
+
 fineTune = hslider("[310]Fine_Tune[group:MIDI][export:Fine Tune][unit:c]", 0, -100, 100, 0.01) / 100 : ot.smoothParam : ba.semi2ratio;
 midiAftertouchRange = hslider("[320]Midi_Afterouch_range[group:MIDI][export:Aftertouch Range][unit:st]", 1, -2, 2, 0.01);
 midiPitchWheelRange = hslider("[330]Midi_PitchWheel_range[group:MIDI][export:PitchWheel Range][unit:st]", 2, 0, 12, 0.01);

@@ -87,14 +87,16 @@
           "glide",
           "glide_ms",
           "frets",
-          "retrig"
+          "retrig",
+          "slide_ms"
         ],
         "params": [
           "legato",
           "glide",
           "glide_ms",
           "frets",
-          "retrig"
+          "retrig",
+          "slide_ms"
         ]
       },
       "output": {

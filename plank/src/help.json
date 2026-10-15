@@ -417,6 +417,23 @@
       "and usually the",
       "better feel."
      ]
+    },
+    {
+     "title": "Slide Time",
+     "lines": [
+      "How fast a slide",
+      "travels: ms per fret.",
+      "A long slide takes",
+      "longer, as a hand",
+      "does. 12 is quick;",
+      "60 is a slow drag.",
+      "",
+      "Plank PLAYER's",
+      "slides, slide-ins and",
+      "fall-offs follow it.",
+      "Glide (by hand) keeps",
+      "its own Glide Time."
+     ]
     }
    ]
   },

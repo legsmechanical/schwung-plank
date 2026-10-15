@@ -120,7 +120,12 @@ bass = result with {
     // articulationFrets defaults ON and glideTerm = max(legato, glide), so
     // every combination that existed before behaves as it did.
     quantizeFrets = _ <: it.interpolate_linear(articulationFrets, _, ot.quantizeFrets);
-    stringSlide = ot.smoothT60_WithoutWake(glideTerm*glideTime) : +(slideKey) : quantizeFrets;
+    // SCHWUNG PORT ADDITION: a slide moves at so many ms PER FRET (Slide_Rate,
+    // set by the wrapper for a slide), so a long one takes longer, as a hand
+    // does; the glide after it only rounds off the arrival. 0 = no limit.
+    ratelimit(r) = step ~ _ with { step(y, x) = y + max(0 - r, min(r, x - y)); };
+    slideRate = ba.if(slideMsPerFret > 0, 1/(max(0.0002, slideMsPerFret)*ma.SR), 128);   // semitones per sample
+    stringSlide = ratelimit(slideRate) : ot.smoothT60_WithoutWake(glideTerm*glideTime) : +(slideKey) : quantizeFrets;
     // stringSlide = ba.line(articulationLegato * 80/1000*ma.SR) : quantizeFrets;
     // ── SCHWUNG PORT ADDITION: a hammer-on or pull-off does not travel ────
     // The finger lands on (or leaves) the fret and the string's speaking

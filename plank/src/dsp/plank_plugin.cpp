@@ -123,6 +123,7 @@ static const host_api_v1_t *g_host = NULL;
  *   20 pickup   105 tone   116 brightness   118 strike   117 thump
  *  106 sustain  107 ring   109 glide time   22 mute (latched)   33 style
  *   24 alt pick  25 pick depth  113 legato  111 glide   112 frets   62 noise
+ *   61 slide time (2..60 ms per fret)
  * ------------------------------------------------------------------------- */
 #define CC_STROKE      21
 #define CC_MUTE        22
@@ -149,12 +150,15 @@ static const host_api_v1_t *g_host = NULL;
 #define CC_STRIKE     118
 #define CC_CLEAR      119
 #define CC_NOISE       62
+#define CC_SLIDE_MS    61
 
-#define kSlideMs         70     /* T60 of a slide between two notes            */
-#define kSlideInMs       60     /* ... of a slide in from below                */
+#define kSlideSettleMs    4     /* a slide's arrival: the glide after the travel, whose
+                                 * speed is Slide Time (ms per fret, Slide_Rate)  */
 #define kSlideInDelayMs  12     /* the pluck sounds this long before it moves  */
 #define kFallMs         200     /* a fall-off lasts this long, then the gate   */
 #define kFallSpeed      0.70f   /* SlideDown: 48 x this st/s, so ~7 st in all  */
+#define kFallRefMs       12     /* ... at Slide Time 12; it scales with the knob,
+                                 * keeping its ~7 st and taking longer or shorter */
 #define kGhostVel       0.45f   /* a dead note is struck this much softer      */
 
 /* ======================================================================== *
@@ -268,6 +272,9 @@ static const param_def_t PARAMS[] = {
      * the hands — finger noise, fret clank, lift, slide rub, hammer knock,
      * dead notes (params.lib). 0 is upstream's clean string. */
     {"noise",    "Noise",       "Noise",               K_NUM,    0,   100,  50, "%"},
+    /* How fast a slide travels, in ms per fret: a long slide takes longer,
+     * as a hand does. Slides from Plank PLAYER, slide-ins and fall-offs. */
+    {"slide_ms", "Slide Time",  NULL,                  K_HOST,   2,    60,  12, "ms"},
 };
 #define PLANK_PARAM_COUNT ((int)(sizeof(PARAMS) / sizeof(PARAMS[0])))
 
@@ -322,7 +329,7 @@ typedef struct {
     /* voice inputs (bass.dsp) */
     FAUSTFLOAT *z_gate, *z_gain, *z_key, *z_freq, *z_trigger, *z_wake;
     FAUSTFLOAT *z_pitchwheel, *z_modwheel, *z_aftertouch, *z_transpose;
-    FAUSTFLOAT *z_slide_up, *z_slide_down, *z_let_ring;
+    FAUSTFLOAT *z_slide_up, *z_slide_down, *z_let_ring, *z_slide_rate;
     FAUSTFLOAT *z_out_wake, *z_out_modwheel;
 
     uint8_t held[PLANK_MAX_HELD];   /* note stack, oldest first */
@@ -354,6 +361,16 @@ static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi 
  * else the saved value. Every reader below goes through this; "state" alone
  * reads value[], so an override is never saved into the slot. */
 static float eff(const plank_t *inst, int i) { return inst->has_ov[i] ? inst->ov[i] : inst->value[i]; }
+static const param_def_t *find_param(const char *key);
+/* Slide Time, ms per fret (the override if PLAYER sent one). */
+static float slide_ms(const plank_t *inst) {
+    const param_def_t *p = find_param("slide_ms");
+    return p ? eff(inst, (int)(p - PARAMS)) : 12.0f;
+}
+/* A slide is travelling (or about to): limit its speed. Anything else: none. */
+static void set_slide_rate(plank_t *inst, int sliding) {
+    if (inst->z_slide_rate) *inst->z_slide_rate = sliding ? (FAUSTFLOAT)slide_ms(inst) : 0.0f;
+}
 
 
 static void write_zone(plank_t *inst, int i, float display) {
@@ -588,8 +605,9 @@ static void mono_note_off(plank_t *inst, uint8_t note) {
         if (inst->note_fall) {
             inst->note_fall = 0;
             int sr = (g_host && g_host->sample_rate > 0) ? g_host->sample_rate : MOVE_SAMPLE_RATE;
-            inst->fall_frames = sr * kFallMs / 1000;
-            if (inst->z_slide_down) *inst->z_slide_down = kFallSpeed;
+            const float k = slide_ms(inst) / kFallRefMs;          /* slower knob, longer fall */
+            inst->fall_frames = (int)(sr * kFallMs / 1000 * k);
+            if (inst->z_slide_down) *inst->z_slide_down = kFallSpeed / k;
             return;
         }
         voice_gate_off(inst);
@@ -629,7 +647,8 @@ static void begin_note(plank_t *inst, uint8_t note, float vel) {
     inst->note_style = inst->pn_style > 0 ? inst->pn_style : 0;
     /* A slide holds Glide on at its own time; a hammer-on holds it OFF (-1),
      * whatever Legato or Glide say: the finger lands and the pitch jumps. */
-    inst->note_glide = (legato == 2) ? kSlideMs : (legato == 1 ? -1 : 0);
+    inst->note_glide = (legato == 2) ? kSlideSettleMs : (legato == 1 ? -1 : 0);
+    set_slide_rate(inst, legato == 2);
     inst->note_fall = inst->pn_fall;
     if (inst->pn_ghost || inst->pn_mute >= 0) {
         apply_artic(inst, A_MUTE);                   /* release any old hold first */
@@ -685,7 +704,7 @@ static void all_notes_off(plank_t *inst) {
     for (int a = 0; a < A_COUNT; a++) { inst->artic_key[a] = 0; apply_artic(inst, a); }
     inst->style_key = -1;
     inst->note_mute = 0; inst->note_style = 0; inst->note_glide = 0; inst->note_fall = 0;
-    inst->slide_target = -1; inst->fall_frames = 0;
+    inst->slide_target = -1; inst->fall_frames = 0; set_slide_rate(inst, 0);
     inst->pn_stroke = -1; inst->pn_mute = -1.0f; inst->pn_ghost = 0;
     inst->pn_style = -1; inst->pn_legato = 0; inst->pn_slide_in = 0; inst->pn_fall = 0;
     apply_artic(inst, A_MUTE);
@@ -760,8 +779,8 @@ static const char *kUiHierarchy =
    "]},"
  "\"attack\":{\"name\":\"Attack\",\"knobs\":[\"style\",\"strike\",\"mute\",\"altpick\",\"depth\",\"noise\"],"
    "\"params\":[\"style\",\"strike\",\"mute\",\"altpick\",\"depth\",\"noise\"]},"
- "\"fretting\":{\"name\":\"Fretting\",\"knobs\":[\"legato\",\"glide\",\"glide_ms\",\"frets\",\"retrig\"],"
-   "\"params\":[\"legato\",\"glide\",\"glide_ms\",\"frets\",\"retrig\"]},"
+ "\"fretting\":{\"name\":\"Fretting\",\"knobs\":[\"legato\",\"glide\",\"glide_ms\",\"frets\",\"retrig\",\"slide_ms\"],"
+   "\"params\":[\"legato\",\"glide\",\"glide_ms\",\"frets\",\"retrig\",\"slide_ms\"]},"
  "\"output\":{\"name\":\"Output\",\"knobs\":[\"gain\",\"pan\",\"sat\",\"eq1\",\"eq2\",\"eq3\",\"eq4\",\"eq5\"],"
    "\"params\":[\"gain\",\"pan\",\"sat\",\"eq1\",\"eq2\",\"eq3\",\"eq4\",\"eq5\"]},"
  "\"midi\":{\"name\":\"MIDI\",\"knobs\":[\"fine\",\"pw_range\",\"at_range\",\"sens\"],"
@@ -864,6 +883,7 @@ static void resolve_zones(plank_t *inst) {
     inst->z_pick_up    = inst->bass_zones.find("Pick_Up");
     inst->z_slide_up   = inst->bass_zones.find("Articulation_SlideUp");
     inst->z_slide_down = inst->bass_zones.find("Articulation_SlideDown");
+    inst->z_slide_rate = inst->bass_zones.find("Slide_Rate");
     inst->z_out_wake     = inst->out_zones.find("WakeUp");
     inst->z_out_modwheel = inst->out_zones.find("ModWheel");
 }
@@ -922,7 +942,8 @@ static void protocol_timers(plank_t *inst, int frames) {
     if (inst->slide_target >= 0) {
         inst->slide_frames -= frames;
         if (inst->slide_frames <= 0) {
-            inst->note_glide = kSlideInMs;
+            inst->note_glide = kSlideSettleMs;
+            set_slide_rate(inst, 1);
             apply_key(inst, "glide");
             apply_key(inst, "glide_ms");
             voice_note_change(inst, (float)inst->slide_target);
@@ -969,6 +990,7 @@ static void protocol_cc(plank_t *inst, int cc, int v) {
         case CC_LEGATO:      set_override(inst, "legato", hi); break;
         case CC_GLIDE:       set_override(inst, "glide", hi); break;
         case CC_NOISE:       set_override(inst, "noise", f * 100.0f); break;
+        case CC_SLIDE_MS:    set_override(inst, "slide_ms", 2.0f + f * 58.0f); break;
         case CC_FRETS:       set_override(inst, "frets", hi); break;
         case CC_CLEAR:       clear_overrides(inst); break;
         default: break;
