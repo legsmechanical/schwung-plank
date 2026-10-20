@@ -178,6 +178,13 @@ int main() {
     check(gp("pattern") == "3B", "Groove chooses a pattern by its full name");
     api->set_param(inst, "groove", "1");
     check(gp("pattern") == "1B", "... or by its index in the style's list");
+    api->set_param(inst, "pattern", "7");
+    check(gp("pattern") == "3A", "a bare number is an index into the style's list (dAVEBOx automation): Disco 7 = 3A");
+    api->set_param(inst, "pattern", "99");
+    check(gp("pattern") == "3C", "... past the end, the style's last");
+    api->set_param(inst, "groove", "8");
+    check(gp("pattern") == "3B", "... Groove too");
+    api->set_param(inst, "groove", "1");
     api->set_param(inst, "groove", "1A Root 8ths");
     check(gp("pattern") == "1B", "... and ignores another style's name");
     api->set_param(inst, "pattern", "2A");

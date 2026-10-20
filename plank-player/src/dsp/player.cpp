@@ -1105,6 +1105,22 @@ static int set_pattern_by_name(player_t *p, const char *v) {
     return 0;
 }
 
+/* A bare number is an index into the list the module PUBLISHES -- the style's
+ * own codes -- not into the sixteen. dAVEBOx automation writes an enum as its
+ * option index, and the two disagree past the first gap (Disco: index 7 is 3A,
+ * code 7 is 2D). Past the end: the style's last. */
+static void set_pattern_by_index(player_t *p, const char *v) {
+    char *end; long x = strtol(v, &end, 10);
+    if (end == v || *end || x < 0) return;
+    int style = val(p, "style"), last = -1;
+    for (int c = 0, k = 0; c < N_CODES; c++) {
+        if (find_code(style, c) < 0) continue;
+        last = c;
+        if (k++ == x) { set_value(p, pidx("pattern"), c); return; }
+    }
+    if (last >= 0) set_value(p, pidx("pattern"), last);
+}
+
 static int state_string(const char *json, const char *key, char *out, int len) {
     char k[40]; snprintf(k, sizeof k, "\"%s\":\"", key);
     const char *q = strstr(json, k);
@@ -1163,20 +1179,15 @@ static void set_param(void *inst, const char *key, const char *v) {
         return;
     }
     if (!strcmp(key, "groove")) {
-        /* By full name, as the list offers it; a bare index counts the
-         * style's own patterns. */
-        if (choose_pattern(p, val(p, "style"), v)) return;
-        char *end; long x = strtol(v, &end, 10);
-        if (end == v || *end) return;
-        for (int c = 0, k = 0; c < N_CODES; c++)
-            if (find_code(val(p, "style"), c) >= 0 && k++ == x) { set_value(p, pidx("pattern"), c); return; }
+        /* By full name, as the list offers it, or by index into it. */
+        if (!choose_pattern(p, val(p, "style"), v)) set_pattern_by_index(p, v);
         return;
     }
     int i = pidx(key);
     if (i < 0) return;
     if (!strcmp(key, "pattern")) {
         for (int c = 0; c < N_CODES; c++) if (!strcmp(v, kCodes[c])) { set_value(p, i, c); return; }
-        if (!set_pattern_by_name(p, v)) set_value(p, i, atoi(v));
+        if (!set_pattern_by_name(p, v)) set_pattern_by_index(p, v);
         return;
     }
     if (PARAMS[i].kind == K_ENUM) {
