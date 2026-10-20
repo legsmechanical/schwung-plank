@@ -472,14 +472,19 @@ static void set_value(player_t *p, int i, int v) {
     const param_def_t *d = &PARAMS[i];
     if (!strcmp(d->key, "pattern")) {
         /* A code the style does not have is stepped past, in the direction the
-         * knob was going, so turning it walks the style's own patterns. */
+         * knob was going, so turning it walks the style's own patterns. It
+         * stops at the style's last (or first) code and never wraps: most
+         * styles end at 3C, so picking 4B from the list, or turning past the
+         * end, used to land on 1A. Nothing that way -> the nearest the other. */
         int style = val(p, "style"), cur = p->value[i];
         if (v < 0) v = 0;
         if (v > N_CODES - 1) v = N_CODES - 1;
         if (find_code(style, v) < 0) {
             int dir = v >= cur ? 1 : -1, c = v;
-            for (int k = 0; k < N_CODES && find_code(style, c) < 0; k++) c = (c + dir + N_CODES) % N_CODES;
-            v = c;
+            while (c >= 0 && c < N_CODES && find_code(style, c) < 0) c += dir;
+            if (c < 0 || c >= N_CODES)
+                for (c = v; c >= 0 && c < N_CODES && find_code(style, c) < 0; c -= dir) {}
+            v = (c >= 0 && c < N_CODES) ? c : 0;
         }
     }
     if (v < d->min) v = d->min;

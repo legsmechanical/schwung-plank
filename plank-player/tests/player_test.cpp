@@ -163,7 +163,15 @@ int main() {
     fresh(); api->set_param(inst, "style", "Disco");
     check(gp("pattern") == "1A" && gp("groove") == "Octaves", "Style brings its first pattern (code + Groove)");
     api->set_param(inst, "pattern", "4D");
-    check(gp("pattern") == "1A", "a code the style lacks is stepped past (and wraps)");
+    check(gp("pattern") == "3C", "a code past the style's last lands on its last (never wraps to 1A)");
+    api->set_param(inst, "pattern", "3D");
+    check(gp("pattern") == "3C", "... from the list too");
+    api->set_param(inst, "pattern", "1D");
+    check(gp("pattern") == "1D", "a code the style has is taken as is");
+    api->set_param(inst, "pattern", "2D");
+    check(gp("pattern") == "3A", "a code the style lacks steps on, the way the knob went");
+    api->set_param(inst, "pattern", "2D");
+    check(gp("pattern") == "2C", "... and back the other way");
     api->set_param(inst, "pattern", "2A");
     check(gp("groove") == "Synco Octaves", "Groove reads the pattern's name");
     fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on(E); run(1.0);
