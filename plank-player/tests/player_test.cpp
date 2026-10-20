@@ -162,28 +162,33 @@ int main() {
     /* ---- Style and Pattern: codes, groove names, bar quantize ---- */
     fresh(); api->set_param(inst, "style", "Disco");
     check(gp("pattern") == "1A" && gp("groove") == "1A Octaves", "Style brings its first pattern (code + Groove)");
+    /* Pattern: the fixed sixteen, kept as set; a code the style lacks plays
+     * its nearest -- down, else up -- the same however it is reached. */
     api->set_param(inst, "pattern", "4D");
-    check(gp("pattern") == "3C", "a code past the style's last lands on its last (never wraps to 1A)");
-    api->set_param(inst, "pattern", "3D");
-    check(gp("pattern") == "3C", "... from the list too");
+    check(gp("pattern") == "4D" && gp("groove") == "3C Chic Walk", "a code past the style's last is kept, and plays its last");
     api->set_param(inst, "pattern", "1D");
-    check(gp("pattern") == "1D", "a code the style has is taken as is");
+    check(gp("pattern") == "1D" && gp("groove") == "1D Octaves", "a code the style has plays as is");
     api->set_param(inst, "pattern", "2D");
-    check(gp("pattern") == "3A", "a code the style lacks steps on, the way the knob went");
-    api->set_param(inst, "pattern", "2D");
-    check(gp("pattern") == "2C", "... and back the other way");
+    check(gp("groove") == "2C Synco Octaves", "a missing code plays the one below it");
+    api->set_param(inst, "pattern", "1A"); api->set_param(inst, "pattern", "2D");
+    check(gp("groove") == "2C Synco Octaves", "... whichever way it was reached (automation lands the same)");
+    api->set_param(inst, "pattern", "7");
+    check(gp("pattern") == "2D", "a bare number is one of the sixteen (dAVEBOx automation): 7 = 2D in every style");
+    api->set_param(inst, "pattern", "12");
+    check(gp("pattern") == "4A" && gp("groove").substr(0, 2) == "3C", "12 = 4A: Disco has none, plays 3C");
+    api->set_param(inst, "style", "Root Rock"); api->set_param(inst, "pattern", "12");
+    check(gp("groove").substr(0, 2) == "4A", "... Root Rock has 4A and plays it");
+    api->set_param(inst, "style", "Disco");
     api->set_param(inst, "pattern", "2A");
     check(gp("groove") == "2A Synco Octaves", "Groove reads the pattern's full name");
     api->set_param(inst, "groove", "3B Chic Walk");
     check(gp("pattern") == "3B", "Groove chooses a pattern by its full name");
     api->set_param(inst, "groove", "1");
     check(gp("pattern") == "1B", "... or by its index in the style's list");
-    api->set_param(inst, "pattern", "7");
-    check(gp("pattern") == "3A", "a bare number is an index into the style's list (dAVEBOx automation): Disco 7 = 3A");
-    api->set_param(inst, "pattern", "99");
-    check(gp("pattern") == "3C", "... past the end, the style's last");
     api->set_param(inst, "groove", "8");
-    check(gp("pattern") == "3B", "... Groove too");
+    check(gp("pattern") == "3B", "... (Disco 8 = 3B)");
+    api->set_param(inst, "groove", "99");
+    check(gp("pattern") == "3C", "... past the end, the style's last");
     api->set_param(inst, "groove", "1");
     api->set_param(inst, "groove", "1A Root 8ths");
     check(gp("pattern") == "1B", "... and ignores another style's name");
@@ -192,23 +197,26 @@ int main() {
         std::string cp = gp("chain_params"), h = gp("ui_hierarchy");
         size_t at = cp.find("\"key\":\"pattern\""), end = cp.find(']', at);
         std::string opts = cp.substr(at, end - at);
-        check(opts.find("\"3C\"") != std::string::npos && opts.find("\"3D\"") == std::string::npos
-              && opts.find("\"4A\"") == std::string::npos, "Pattern lists only the style's codes (Disco: to 3C)");
-        check(h.find("\"3D\"") == std::string::npos, "... in the hierarchy too");
+        check(opts.find("\"3D\"") != std::string::npos && opts.find("\"4D\"") != std::string::npos,
+              "Pattern lists all sixteen codes in every style (a value means one code)");
         at = cp.find("\"key\":\"groove\""); end = cp.find(']', at);
-        check(at != std::string::npos && cp.substr(at, end - at).find("\"3C Chic Walk\"") != std::string::npos,
-              "Groove lists the style's patterns by full name");
+        std::string g = cp.substr(at, end - at);
+        check(g.find("\"3C Chic Walk\"") != std::string::npos && g.find("\"3D") == std::string::npos,
+              "Groove lists only the style's own patterns, by full name");
         check(cp.find("custom:plankpattern") != std::string::npos && h.find("custom:plankpattern") != std::string::npos,
               "Pattern and Groove declare the two-cell widget");
         fresh(); run(2.0);
         check(gp("is_loading") == "0", "is_loading is served, and 0 when nothing changed");
         api->set_param(inst, "style", "Funk");
-        check(gp("is_loading") == "1", "a Style change raises is_loading (the hosts re-read the Pattern list)");
+        check(gp("is_loading") == "1", "a Style change raises is_loading (the hosts re-read the Groove list)");
         run(1.0);
         check(gp("is_loading") == "0", "... and drops it");
-        cp = gp("chain_params"); at = cp.find("\"key\":\"pattern\""); opts = cp.substr(at, cp.find(']', at) - at);
-        check(opts.find("\"4C\"") != std::string::npos && opts.find("\"4D\"") == std::string::npos, "... which is Funk's (to 4C)");
+        cp = gp("chain_params"); at = cp.find("\"key\":\"groove\""); g = cp.substr(at, cp.find(']', at) - at);
+        check(g.find("\"4C ") != std::string::npos && g.find("\"4D ") == std::string::npos, "... which is Funk's (to 4C)");
     }
+    /* A pattern set to a missing code plays its nearest -- audibly. */
+    fresh(); api->set_param(inst, "style", "Disco"); api->set_param(inst, "pattern", "4D"); chord_on(E); run(4.0);
+    check(count(0x90) > 0, "a missing code still plays (its nearest)");
     fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on(E); run(1.0);
     api->set_param(inst, "pattern", "Root Rock: 3A Driving Octaves");
     size_t m = evs.size(); run(2.75);

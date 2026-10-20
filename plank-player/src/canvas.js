@@ -108,10 +108,13 @@ globalThis.canvas_overlay = {
 
     drawCell(ctx, { values, group, metaIndex }) {
         const roles = (group && group.roles) || {};
-        const code = shown(values, metaIndex, roles.code);
+        let code = shown(values, metaIndex, roles.code);
         let name = shown(values, metaIndex, roles.name);
-        /* "2B Synco Octaves" -> "Synco Octaves": the code is drawn on its own. */
-        if (code && name.startsWith(code + " ")) name = name.slice(code.length + 1);
+        /* "2B Synco Octaves" -> "2B" + "Synco Octaves". The name's own code
+         * wins: Pattern may be set to a code the style lacks, which plays its
+         * nearest, and the name is the pattern PLAYING. */
+        const m = /^([1-9][A-D]) (.*)$/.exec(name);
+        if (m) { code = m[1]; name = m[2]; }
 
         const w = ctx.width, h = ctx.height;
         if (w < 8 || h < 7) return;
