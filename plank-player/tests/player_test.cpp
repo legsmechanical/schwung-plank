@@ -174,6 +174,22 @@ int main() {
     check(gp("pattern") == "2C", "... and back the other way");
     api->set_param(inst, "pattern", "2A");
     check(gp("groove") == "Synco Octaves", "Groove reads the pattern's name");
+    {
+        std::string cp = gp("chain_params"), h = gp("ui_hierarchy");
+        size_t at = cp.find("\"key\":\"pattern\""), end = cp.find(']', at);
+        std::string opts = cp.substr(at, end - at);
+        check(opts.find("\"3C\"") != std::string::npos && opts.find("\"3D\"") == std::string::npos
+              && opts.find("\"4A\"") == std::string::npos, "Pattern lists only the style's codes (Disco: to 3C)");
+        check(h.find("\"3D\"") == std::string::npos, "... in the hierarchy too");
+        fresh(); run(2.0);
+        check(gp("is_loading") == "0", "is_loading is served, and 0 when nothing changed");
+        api->set_param(inst, "style", "Funk");
+        check(gp("is_loading") == "1", "a Style change raises is_loading (the hosts re-read the Pattern list)");
+        run(1.0);
+        check(gp("is_loading") == "0", "... and drops it");
+        cp = gp("chain_params"); at = cp.find("\"key\":\"pattern\""); opts = cp.substr(at, cp.find(']', at) - at);
+        check(opts.find("\"4C\"") != std::string::npos && opts.find("\"4D\"") == std::string::npos, "... which is Funk's (to 4C)");
+    }
     fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on(E); run(1.0);
     api->set_param(inst, "pattern", "Root Rock: 3A Driving Octaves");
     size_t m = evs.size(); run(2.75);
