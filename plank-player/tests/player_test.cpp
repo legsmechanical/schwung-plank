@@ -161,7 +161,7 @@ int main() {
 
     /* ---- Style and Pattern: codes, groove names, bar quantize ---- */
     fresh(); api->set_param(inst, "style", "Disco");
-    check(gp("pattern") == "1A" && gp("groove") == "Octaves", "Style brings its first pattern (code + Groove)");
+    check(gp("pattern") == "1A" && gp("groove") == "1A Octaves", "Style brings its first pattern (code + Groove)");
     api->set_param(inst, "pattern", "4D");
     check(gp("pattern") == "3C", "a code past the style's last lands on its last (never wraps to 1A)");
     api->set_param(inst, "pattern", "3D");
@@ -173,7 +173,14 @@ int main() {
     api->set_param(inst, "pattern", "2D");
     check(gp("pattern") == "2C", "... and back the other way");
     api->set_param(inst, "pattern", "2A");
-    check(gp("groove") == "Synco Octaves", "Groove reads the pattern's name");
+    check(gp("groove") == "2A Synco Octaves", "Groove reads the pattern's full name");
+    api->set_param(inst, "groove", "3B Chic Walk");
+    check(gp("pattern") == "3B", "Groove chooses a pattern by its full name");
+    api->set_param(inst, "groove", "1");
+    check(gp("pattern") == "1B", "... or by its index in the style's list");
+    api->set_param(inst, "groove", "1A Root 8ths");
+    check(gp("pattern") == "1B", "... and ignores another style's name");
+    api->set_param(inst, "pattern", "2A");
     {
         std::string cp = gp("chain_params"), h = gp("ui_hierarchy");
         size_t at = cp.find("\"key\":\"pattern\""), end = cp.find(']', at);
@@ -181,6 +188,11 @@ int main() {
         check(opts.find("\"3C\"") != std::string::npos && opts.find("\"3D\"") == std::string::npos
               && opts.find("\"4A\"") == std::string::npos, "Pattern lists only the style's codes (Disco: to 3C)");
         check(h.find("\"3D\"") == std::string::npos, "... in the hierarchy too");
+        at = cp.find("\"key\":\"groove\""); end = cp.find(']', at);
+        check(at != std::string::npos && cp.substr(at, end - at).find("\"3C Chic Walk\"") != std::string::npos,
+              "Groove lists the style's patterns by full name");
+        check(cp.find("custom:plankpattern") != std::string::npos && h.find("custom:plankpattern") != std::string::npos,
+              "Pattern and Groove declare the two-cell widget");
         fresh(); run(2.0);
         check(gp("is_loading") == "0", "is_loading is served, and 0 when nothing changed");
         api->set_param(inst, "style", "Funk");
@@ -264,7 +276,7 @@ int main() {
             if (st.find(want) == std::string::npos || gp("preset_name") != kPresets[k].name) { bad++; printf("        preset did not load: %s\n", kPresets[k].name); }
             const char *q = strstr(kPresets[k].state, "\"pat\":\"");
             std::string pat(q + 7, strchr(q + 7, '"'));
-            if (gp("pattern") + " " + gp("groove") != pat) { bad++; printf("        preset %s plays %s %s\n", kPresets[k].name, gp("pattern").c_str(), gp("groove").c_str()); }
+            if (gp("groove") != pat) { bad++; printf("        preset %s plays %s %s\n", kPresets[k].name, gp("pattern").c_str(), gp("groove").c_str()); }
         }
         check(!bad, "every preset loads its style and pattern");
     }
@@ -279,7 +291,7 @@ int main() {
     fresh(); api->set_param(inst, "style", "Motown"); api->set_param(inst, "pattern", "2A"); api->set_param(inst, "length", "70");
     std::string st = gp("state");
     fresh(); api->set_param(inst, "state", st.c_str());
-    check(gp("style") == std::to_string(style_by_name("Motown")) && gp("groove") == "Two-Feel" && gp("length") == "70",
+    check(gp("style") == std::to_string(style_by_name("Motown")) && gp("groove").substr(3) == "Two-Feel" && gp("length") == "70",
           "state round-trips style, pattern and an edit after them");
 
     /* ---- Free-running, no transport ---- */

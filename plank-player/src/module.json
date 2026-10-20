@@ -11,6 +11,7 @@
   "capabilities": {
     "chainable": true,
     "component_type": "midi_fx",
+    "canvas_script": "canvas.js",
     "ui_hierarchy": {
       "modes": null,
       "levels": {
@@ -87,12 +88,34 @@
                 "3B",
                 "3C"
               ],
-              "default": 0
+              "default": 0,
+              "viz": {
+                "group": "pattern",
+                "role": "code",
+                "kind": "custom:plankpattern"
+              }
             },
             {
               "key": "groove",
               "name": "Groove",
-              "type": "string"
+              "type": "enum",
+              "options": [
+                "1A Root Pulse",
+                "1B Root Pulse",
+                "1C Root Pulse",
+                "1D Root Pulse",
+                "2A Root-Fifth",
+                "2B Root-Fifth",
+                "2C Root-Fifth",
+                "3A Octave Walk",
+                "3B Octave Walk",
+                "3C Octave Walk"
+              ],
+              "default": 0,
+              "viz": {
+                "group": "pattern",
+                "role": "name"
+              }
             },
             {
               "key": "intensity",

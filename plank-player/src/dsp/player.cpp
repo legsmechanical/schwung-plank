@@ -994,6 +994,8 @@ static int tick(void *inst, int frames, int sample_rate, uint8_t out_msgs[][3], 
 }
 
 /* ---- parameters / hierarchy ---- */
+static const char *kPatternViz = "\"viz\":{\"group\":\"pattern\",\"role\":\"code\",\"kind\":\"custom:plankpattern\"}";
+static const char *kGrooveViz  = "\"viz\":{\"group\":\"pattern\",\"role\":\"name\"}";
 static int param_json(const player_t *p, char *buf, int len, int i) {
     const param_def_t *d = &PARAMS[i];
     if (!strcmp(d->key, "pattern")) {
@@ -1002,7 +1004,7 @@ static int param_json(const player_t *p, char *buf, int len, int i) {
         int n = snprintf(buf, len, "{\"key\":\"%s\",\"name\":\"%s\",\"type\":\"enum\",\"options\":[", d->key, d->name);
         for (int c = 0, k = 0; c < N_CODES && n < len; c++)
             if (find_code(val(p, "style"), c) >= 0) n += snprintf(buf + n, len - n, "%s\"%s\"", k++ ? "," : "", kCodes[c]);
-        if (n < len) n += snprintf(buf + n, len - n, "],\"default\":0}");
+        if (n < len) n += snprintf(buf + n, len - n, "],\"default\":0,%s}", kPatternViz);
         return n;
     }
     if (d->kind == K_ENUM) {
@@ -1015,14 +1017,26 @@ static int param_json(const player_t *p, char *buf, int len, int i) {
     return snprintf(buf, len, "{\"key\":\"%s\",\"name\":\"%s\",\"type\":\"int\",\"min\":%d,\"max\":%d,\"default\":%d,\"step\":1%s%s%s}",
                     d->key, d->name, d->min, d->max, d->def, d->unit ? ",\"unit\":\"" : "", d->unit ? d->unit : "", d->unit ? "\"" : "");
 }
-static const char *kGrooveJson = "{\"key\":\"groove\",\"name\":\"Groove\",\"type\":\"string\"}";
+/* Groove: the style's patterns by full name ("2A Synco Octaves"), a second
+ * way to choose the same thing Pattern chooses. The two cells draw as ONE
+ * widget (canvas.js, custom:plankpattern) with the name across both; a host
+ * without module widgets draws them as two plain enum cells. */
+static int groove_json(const player_t *p, char *buf, int len) {
+    int n = snprintf(buf, len, "{\"key\":\"groove\",\"name\":\"Groove\",\"type\":\"enum\",\"options\":[");
+    for (int c = 0, k = 0; c < N_CODES && n < len; c++) {
+        int g = find_code(val(p, "style"), c);
+        if (g >= 0) n += snprintf(buf + n, len - n, "%s\"%s\"", k++ ? "," : "", kPatterns[g].name);
+    }
+    if (n < len) n += snprintf(buf + n, len - n, "],\"default\":0,%s}", kGrooveViz);
+    return n;
+}
 
 static int build_params_json(const player_t *p, char *buf, int len) {
     int n = snprintf(buf, len, "[");
     for (int i = 0; i < N_PARAMS && n < len - 1024; i++) {
         if (i) n += snprintf(buf + n, len - n, ",");
         n += param_json(p, buf + n, len - n, i);
-        if (!strcmp(PARAMS[i].key, "pattern")) n += snprintf(buf + n, len - n, ",%s", kGrooveJson);
+        if (!strcmp(PARAMS[i].key, "pattern")) { n += snprintf(buf + n, len - n, ","); n += groove_json(p, buf + n, len - n); }
     }
     n += snprintf(buf + n, len - n, "]");
     return n;
@@ -1050,7 +1064,7 @@ static int build_hierarchy(const player_t *p, char *buf, int len) {
         int k = 0;
         for (; kPages[g].keys[k]; k++) {
             if (k) n += snprintf(buf + n, len - n, ",");
-            if (!strcmp(kPages[g].keys[k], "groove")) n += snprintf(buf + n, len - n, "%s", kGrooveJson);
+            if (!strcmp(kPages[g].keys[k], "groove")) n += groove_json(p, buf + n, len - n);
             else n += param_json(p, buf + n, len - n, pidx(kPages[g].keys[k]));
         }
         if (g == 0) {
@@ -1145,6 +1159,16 @@ static void set_param(void *inst, const char *key, const char *v) {
         p->preset = k;
         return;
     }
+    if (!strcmp(key, "groove")) {
+        /* By full name, as the list offers it; a bare index counts the
+         * style's own patterns. */
+        if (choose_pattern(p, val(p, "style"), v)) return;
+        char *end; long x = strtol(v, &end, 10);
+        if (end == v || *end) return;
+        for (int c = 0, k = 0; c < N_CODES; c++)
+            if (find_code(val(p, "style"), c) >= 0 && k++ == x) { set_value(p, pidx("pattern"), c); return; }
+        return;
+    }
     int i = pidx(key);
     if (i < 0) return;
     if (!strcmp(key, "pattern")) {
@@ -1193,10 +1217,7 @@ static int get_param(void *inst, const char *key, char *buf, int len) {
     if (!strcmp(key, "preset_count")) return snprintf(buf, len, "%d", N_PRESETS);
     if (!strcmp(key, "preset")) return snprintf(buf, len, "%d", p->preset < 0 ? 0 : p->preset);
     if (!strcmp(key, "preset_name")) return snprintf(buf, len, "%s", p->preset < 0 ? "-" : kPresets[p->preset].name);
-    if (!strcmp(key, "groove")) {
-        const char *nm = kPatterns[find_code(val(p, "style"), val(p, "pattern"))].name;
-        return snprintf(buf, len, "%s", nm + strlen(kCodes[val(p, "pattern")]) + 1);
-    }
+    if (!strcmp(key, "groove")) return snprintf(buf, len, "%s", kPatterns[find_code(val(p, "style"), val(p, "pattern"))].name);
     int i = pidx(key);
     if (i < 0) return -1;
     if (!strcmp(key, "pattern")) return snprintf(buf, len, "%s", kCodes[p->value[i]]);
