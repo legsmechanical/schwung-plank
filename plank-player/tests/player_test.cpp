@@ -162,20 +162,23 @@ int main() {
     /* ---- Style and Pattern: codes, groove names, bar quantize ---- */
     fresh(); api->set_param(inst, "style", "Disco");
     check(gp("pattern") == "1A" && gp("groove") == "1A Octaves", "Style brings its first pattern (code + Groove)");
-    /* Pattern: the fixed sixteen, kept as set; a code the style lacks plays
-     * its nearest -- down, else up -- the same however it is reached. */
+    /* Pattern: the fixed sixteen, kept as set; a code the style lacks is
+     * EMPTY -- it rests and reads "---", never a neighbour in disguise. */
     api->set_param(inst, "pattern", "4D");
-    check(gp("pattern") == "4D" && gp("groove") == "3C Chic Walk", "a code past the style's last is kept, and plays its last");
+    check(gp("pattern") == "4D" && gp("groove") == "---", "a code the style lacks is kept, and reads ---");
     api->set_param(inst, "pattern", "1D");
     check(gp("pattern") == "1D" && gp("groove") == "1D Octaves", "a code the style has plays as is");
-    api->set_param(inst, "pattern", "2D");
-    check(gp("groove") == "2C Synco Octaves", "a missing code plays the one below it");
-    api->set_param(inst, "pattern", "1A"); api->set_param(inst, "pattern", "2D");
-    check(gp("groove") == "2C Synco Octaves", "... whichever way it was reached (automation lands the same)");
     api->set_param(inst, "pattern", "7");
-    check(gp("pattern") == "2D", "a bare number is one of the sixteen (dAVEBOx automation): 7 = 2D in every style");
+    check(gp("pattern") == "2D" && gp("groove") == "---", "a bare number is one of the sixteen (dAVEBOx automation): 7 = 2D, empty in Disco");
     api->set_param(inst, "pattern", "12");
-    check(gp("pattern") == "4A" && gp("groove").substr(0, 2) == "3C", "12 = 4A: Disco has none, plays 3C");
+    check(gp("pattern") == "4A" && gp("groove") == "---", "12 = 4A: Disco has none");
+    {
+        std::string st = gp("state");
+        check(st.find("\"pat\":\"4A\"") != std::string::npos, "an empty code saves as its code");
+        fresh(); api->set_param(inst, "state", st.c_str());
+        check(gp("pattern") == "4A" && gp("groove") == "---", "... and loads back empty");
+        api->set_param(inst, "style", "Disco");
+    }
     api->set_param(inst, "style", "Root Rock"); api->set_param(inst, "pattern", "12");
     check(gp("groove").substr(0, 2) == "4A", "... Root Rock has 4A and plays it");
     api->set_param(inst, "style", "Disco");
@@ -214,9 +217,22 @@ int main() {
         cp = gp("chain_params"); at = cp.find("\"key\":\"groove\""); g = cp.substr(at, cp.find(']', at) - at);
         check(g.find("\"4C ") != std::string::npos && g.find("\"4D ") == std::string::npos, "... which is Funk's (to 4C)");
     }
-    /* A pattern set to a missing code plays its nearest -- audibly. */
+    /* An empty code plays nothing -- and lets go at its bar line. */
     fresh(); api->set_param(inst, "style", "Disco"); api->set_param(inst, "pattern", "4D"); chord_on(E); run(4.0);
-    check(count(0x90) > 0, "a missing code still plays (its nearest)");
+    check(ons().empty(), "an empty code plays nothing");
+    fresh(); api->set_param(inst, "style", "Disco"); api->set_param(inst, "pattern", "1A"); chord_on(E); run(2.0);
+    api->set_param(inst, "pattern", "4D");
+    { size_t m0 = evs.size(); run(6.0);
+      bool on_after_bar = false, off = false;
+      for (size_t i = m0; i < evs.size(); i++) {
+          bool on = (evs[i].s & 0xF0) == 0x90 && evs[i].b > 0;
+          if (on && evs[i].beat >= 4.0 - 1e-6) on_after_bar = true;
+          if (!on && ((evs[i].s & 0xF0) == 0x80 || (evs[i].s & 0xF0) == 0x90)) off = true;
+      }
+      check(!on_after_bar && off, "... switching to one rests from the bar line, notes released"); }
+    api->set_param(inst, "pattern", "2A"); { size_t m0 = evs.size(); run(4.0);
+      bool back = false; for (size_t i = m0; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0) back = true;
+      check(back, "... and a real code plays again from the next bar"); }
     fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on(E); run(1.0);
     api->set_param(inst, "pattern", "Root Rock: 3A Driving Octaves");
     size_t m = evs.size(); run(2.75);

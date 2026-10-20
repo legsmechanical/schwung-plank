@@ -110,10 +110,11 @@ globalThis.canvas_overlay = {
         const roles = (group && group.roles) || {};
         let code = shown(values, metaIndex, roles.code);
         let name = shown(values, metaIndex, roles.name);
-        /* "2B Synco Octaves" -> "2B" + "Synco Octaves". The name's own code
-         * wins: Pattern may be set to a code the style lacks, which plays its
-         * nearest, and the name is the pattern PLAYING. */
+        /* "2B Synco Octaves" -> "2B" + "Synco Octaves". A name with no code
+         * is the module's "---": Pattern is set to a code this style does not
+         * have, which plays nothing -- drawn as an EMPTY box and dashes. */
         const m = /^([1-9][A-D]) (.*)$/.exec(name);
+        const empty = !m && !!code;
         if (m) { code = m[1]; name = m[2]; }
 
         const w = ctx.width, h = ctx.height;
@@ -125,9 +126,20 @@ globalThis.canvas_overlay = {
         if (code) {
             const bw = ctx.textWidth(code) + 4, bh = Math.min(h, 15);
             const by = Math.floor((h - bh) / 2);
-            ctx.fillRect(0, by, bw, bh, 1);
-            ctx.print(2, by + Math.floor((bh - 7) / 2), code, 0);
+            if (empty) {
+                ctx.fillRect(0, by, bw, 1, 1); ctx.fillRect(0, by + bh - 1, bw, 1, 1);
+                ctx.fillRect(0, by, 1, bh, 1); ctx.fillRect(bw - 1, by, 1, bh, 1);
+            } else {
+                ctx.fillRect(0, by, bw, bh, 1);
+            }
+            ctx.print(2, by + Math.floor((bh - 7) / 2), code, empty ? 1 : 0);
             x = bw + 3;
+        }
+        if (empty) {
+            /* Dashes across the name's space: nothing plays here. */
+            const y = Math.floor(h / 2);
+            for (let dx = x; dx + 3 <= w; dx += 5) ctx.fillRect(dx, y, 3, 1, 1);
+            return;
         }
         if (!name || x >= w) return;
         const rows = wrap(name.toUpperCase(), w - x);
