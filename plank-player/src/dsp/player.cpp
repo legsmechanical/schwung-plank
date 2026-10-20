@@ -994,8 +994,11 @@ static int tick(void *inst, int frames, int sample_rate, uint8_t out_msgs[][3], 
 }
 
 /* ---- parameters / hierarchy ---- */
-static const char *kPatternViz = "\"viz\":{\"group\":\"pattern\",\"role\":\"code\",\"kind\":\"custom:plankpattern\"}";
-static const char *kGrooveViz  = "\"viz\":{\"group\":\"pattern\",\"role\":\"name\"}";
+/* One label for the pair: Pattern's cell says PATTRN (PATTERN does not fit a
+ * cell; the host cuts it to PATTER), Groove's says nothing -- " " is a
+ * declared short_name that draws blank, where "" would fall back to the name. */
+static const char *kPatternViz = "\"short_name\":\"Pattrn\",\"viz\":{\"group\":\"pattern\",\"role\":\"code\",\"kind\":\"custom:plankpattern\"}";
+static const char *kGrooveViz  = "\"short_name\":\" \",\"viz\":{\"group\":\"pattern\",\"role\":\"name\"}";
 static int param_json(const player_t *p, char *buf, int len, int i) {
     const param_def_t *d = &PARAMS[i];
     if (!strcmp(d->key, "pattern")) {
@@ -1022,7 +1025,7 @@ static int param_json(const player_t *p, char *buf, int len, int i) {
  * widget (canvas.js, custom:plankpattern) with the name across both; a host
  * without module widgets draws them as two plain enum cells. */
 static int groove_json(const player_t *p, char *buf, int len) {
-    int n = snprintf(buf, len, "{\"key\":\"groove\",\"name\":\"Groove\",\"type\":\"enum\",\"options\":[");
+    int n = snprintf(buf, len, "{\"key\":\"groove\",\"name\":\"Pattern\",\"type\":\"enum\",\"options\":[");
     for (int c = 0, k = 0; c < N_CODES && n < len; c++) {
         int g = find_code(val(p, "style"), c);
         if (g >= 0) n += snprintf(buf + n, len - n, "%s\"%s\"", k++ ? "," : "", kPatterns[g].name);

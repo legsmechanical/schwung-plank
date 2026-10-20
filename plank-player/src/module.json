@@ -89,6 +89,7 @@
                 "3C"
               ],
               "default": 0,
+              "short_name": "Pattrn",
               "viz": {
                 "group": "pattern",
                 "role": "code",
@@ -97,7 +98,7 @@
             },
             {
               "key": "groove",
-              "name": "Groove",
+              "name": "Pattern",
               "type": "enum",
               "options": [
                 "1A Root Pulse",
@@ -112,6 +113,7 @@
                 "3C Octave Walk"
               ],
               "default": 0,
+              "short_name": " ",
               "viz": {
                 "group": "pattern",
                 "role": "name"
