@@ -914,6 +914,13 @@ static void pattern_tick(player_t *p, out_t *o, int frames, double sr) {
     /* a note's length ran out */
     if (p->off_at >= 0 && now + 1e-9 >= p->off_at) { release_all(p, o); p->off_at = -1; }
 
+    /* A change that arrives in the bar's first 16th — the downbeat played,
+     * nothing after it yet — belongs to THIS bar. A host writes automation
+     * between blocks, and dAVEBOx renders its sequencer after every chain in
+     * the block: a Pattern point on the bar line arrives just after this tick
+     * crossed it, and without this it plays a whole bar late. */
+    if ((p->next_step & 15) == 1) p->play_g = play_g(val(p, "style"), val(p, "pattern"));
+
     int guard = 0;
     while (step_time(p, p->next_step) <= now + 1e-9 && guard++ < 4) {
         /* A Style or Pattern change waits for the bar line, as a clip launch does. */

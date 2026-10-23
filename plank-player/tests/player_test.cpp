@@ -233,6 +233,13 @@ int main() {
     api->set_param(inst, "pattern", "2A"); { size_t m0 = evs.size(); run(4.0);
       bool back = false; for (size_t i = m0; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0) back = true;
       check(back, "... and a real code plays again from the next bar"); }
+    /* A change that lands just AFTER the bar line (its first 16th: automation
+     * written after this block's tick) is this bar's, not the next one's. */
+    fresh(); api->set_param(inst, "style", "Disco"); api->set_param(inst, "pattern", "1A"); chord_on(E); run(4.05);
+    api->set_param(inst, "pattern", "4D");
+    { size_t m0 = evs.size(); run(3.8);
+      bool on_in_bar = false; for (size_t i = m0; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0) on_in_bar = true;
+      check(!on_in_bar, "a Pattern change just after the bar line (its first 16th) plays in THIS bar, not a bar late"); }
     fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on(E); run(1.0);
     api->set_param(inst, "pattern", "Root Rock: 3A Driving Octaves");
     size_t m = evs.size(); run(2.75);
