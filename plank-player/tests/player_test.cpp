@@ -335,6 +335,54 @@ int main() {
           && h.find("\"presets\"") == std::string::npos && h.find("\"touch\"") != std::string::npos,
           "the presets are on root (the first page); song, hands, touch below it");
 
+    /* ---- Style Sound: a style sends its first preset's bass and amp ---- */
+    {
+        auto first = [](const char *style) -> const char * {
+            char k[48]; snprintf(k, sizeof k, "\"sty\":\"%s\"", style);
+            for (int j = 0; j < N_PRESETS; j++) if (strstr(kPresets[j].state, k)) return kPresets[j].state;
+            return NULL; };
+        auto num = [](const char *st, const char *key) { const char *q = strstr(st, key); return q ? atoi(q + strlen(key)) : -999; };
+        player_t *pp;
+        fresh(); run(0.05); pp = (player_t *)inst;
+        check(last_cc(20) < 0 && !pp->amp_pending, "a NEW PLAYER does not retune the bass or amp it is put in front of");
+        const char *rr = first("Root Rock");
+        fresh(); api->set_param(inst, "style", "Root Rock"); run(0.05); pp = (player_t *)inst;
+        check(rr && last_cc(20) == (num(rr, "\"b_pickup\":") * 127 + 50) / 100, "Style Sound on (default): Root Rock sends its first preset's bass from tick (Pickup)");
+        check(pp->amp_pending && pp->amp[1] == num(rr, "\"a_gain\":"), "... and arms its amp for the next note (its Gain)");
+        size_t m0 = evs.size(); send(0x90, 40, 100); run(0.02);
+        int g86 = -1; for (size_t i = m0; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0xB0 && evs[i].a == 86) g86 = evs[i].b;
+        check(g86 >= 0, "... which the next note carries (CC 86)");
+        send(0x80, 40, 0); run(0.05);
+        fresh(); api->set_param(inst, "style_snd", "Off"); api->set_param(inst, "style", "Root Rock"); run(0.05); pp = (player_t *)inst;
+        check(last_cc(20) < 0 && !pp->amp_pending, "Style Sound Off: a style sends no bass and no amp");
+        fresh(); api->set_param(inst, "style", "Literal"); run(0.05); pp = (player_t *)inst;
+        check(last_cc(20) < 0 && !pp->amp_pending, "a style with no preset of its own (Literal) sends nothing");
+        std::string hj = gp("ui_hierarchy");
+        size_t root = hj.find("\"root\":"), hands = hj.find("\"hands\":"), touch = hj.find("\"touch\":");
+        size_t rk = hj.find("\"style_snd\",\"latch\"", root), hk = hj.find("\"slides\",\"humanize\"]", hands);
+        check(rk != std::string::npos && rk < hands, "Style Sound is on the main page, where Humanize was (knob 7)");
+        check(hk != std::string::npos && hk < touch, "Humanize moved to Hands (knob 7)");
+    }
+
+    /* ---- Scale has its own Host ---- */
+    fresh(); g_info_ok = 1; g_info_root = 4; strcpy(g_info_scale, "Minor"); run(0.2);
+    check(gp("key_now") == "E Minor", "Key Host + Scale Host (the defaults): the set's E minor");
+    api->set_param(inst, "key", "D"); check(gp("key_now") == "D Minor", "Key D by hand, Scale Host: the set's scale on D");
+    api->set_param(inst, "key", "Host"); api->set_param(inst, "scale", "Dorian");
+    check(gp("key_now") == "E Dorian", "Key Host, Scale Dorian by hand: the set's root, dorian");
+    g_info_ok = 0;
+    fresh(); api->set_param(inst, "key", "G"); check(gp("key_now") == "G Major", "Key by hand, Scale Host, no host scale: major (the old default)");
+    fresh(); api->set_param(inst, "state", "{\"v\":1,\"sty\":\"Root Rock\",\"pat\":\"1A Root 8ths\",\"key\":0,\"scale\":3}");
+    check(val((player_t *)inst, "scale") == 0, "v1, Key Host: Scale Host");
+    fresh(); api->set_param(inst, "state", "{\"v\":1,\"sty\":\"Root Rock\",\"pat\":\"1A Root 8ths\",\"key\":9,\"scale\":1}");
+    check(gp("key_now") == "G Minor", "v1, Key G + Scale Minor (index 1): still G minor");
+    {
+        std::string st2 = gp("state");
+        check(st2.find("\"v\":2") != std::string::npos && st2.find("\"scale\":2") != std::string::npos, "saved as v2, Minor at its new place (2)");
+        fresh(); api->set_param(inst, "state", st2.c_str());
+        check(gp("key_now") == "G Minor", "... and a v2 state is not migrated twice");
+    }
+
     printf("\n%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

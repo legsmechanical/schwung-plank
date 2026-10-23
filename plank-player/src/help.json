@@ -82,7 +82,10 @@
       "thins weak notes,",
       "above it walks into",
       "the next bar.",
-      "Swing, Humanize.",
+      "Swing. Style Sound:",
+      "a style also sets",
+      "bass + amp (amp on",
+      "the next note).",
       "Latch: keeps playing",
       "after you let go."
      ]
@@ -92,11 +95,12 @@
      "lines": [
       "Tempo From: Host or",
       "Manual.",
-      "Key: Host follows",
-      "the set's key; or",
-      "pick one. Used for",
-      "3rds and 7ths the",
-      "chord doesn't give."
+      "Key / Scale: Host",
+      "follows the set's;",
+      "or pick one. Used",
+      "for 3rds and 7ths",
+      "the chord doesn't",
+      "give."
      ]
     },
     {
@@ -113,7 +117,8 @@
       "string, Mid = up the",
       "neck.",
       "Note Length,",
-      "Legato, Slides."
+      "Legato, Slides,",
+      "Humanize."
      ]
     },
     {

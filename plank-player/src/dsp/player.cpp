@@ -269,6 +269,12 @@ static const char *kScaleOpts[] = {"Major", "Minor", "Dorian", "Phrygian", "Lydi
                                    "Blues", "Whole Tone", "Diminished"};
 #define N_SCALES 14
 static const int kScaleParent[N_SCALES] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 1, 1, -1, -1};
+/* The Scale knob: Host (the set's scale, like Key's Host), then the fourteen.
+ * Its value is the menu index, so a fixed scale is value - 1. Saved states
+ * before v2 stored the scale without Host (migrated in "state"). */
+static const char *kScaleMenu[N_SCALES + 1] = {"Host", "Major", "Minor", "Dorian", "Phrygian", "Lydian", "Mixolydian",
+                                               "Locrian", "Harmonic Minor", "Melodic Minor", "Pentatonic Major",
+                                               "Pentatonic Minor", "Blues", "Whole Tone", "Diminished"};
 
 static int scale_by_name(const char *name) {
     static const struct { const char *n; int t; } k[] = {
@@ -303,11 +309,16 @@ static const param_def_t PARAMS[] = {
     {"swing_on",   "Swing On",    K_ENUM,  0,   1,   0, NULL},
     {"humanize",   "Humanize",    K_INT,   0, 100,  30, "%"},
     {"latch",      "Latch",       K_ENUM,  0,   1,   0, NULL},
+    /* 1 = choosing a Style also sends that style's sound: the bass and the
+     * amp of its first built-in preset, exactly as choosing that preset does
+     * (bass from tick, amp with the next note). Off: a style changes only how
+     * the bass is played. */
+    {"style_snd",  "Style Sound", K_ENUM,  0,   1,   1, NULL},
     /* the song */
     {"tempo_src",  "Tempo From",  K_ENUM,  0,   1,   0, NULL},
     {"bpm",        "Tempo",       K_INT,  40, 240, 120, "bpm"},
     {"key",        "Key",         K_ENUM,  0,  13,   0, NULL},
-    {"scale",      "Scale",       K_ENUM,  0,  N_SCALES - 1, 0, NULL},
+    {"scale",      "Scale",       K_ENUM,  0,  N_SCALES,     0, NULL},   /* 0 Host, then kScaleOpts */
     /* the hands */
     {"tech",       "Technique",   K_ENUM,  0,   2,   0, NULL},
     {"stroke",     "Picking",     K_ENUM,  0,   3,   0, NULL},
@@ -339,8 +350,8 @@ static const char *kStyleOpts[N_STYLES];
 static int enum_opts(const char *key, const char *const **opts) {
     static const struct { const char *key; const char *const *opts; int n; } t[] = {
         {"mode", kModeOpts, 3}, {"style", kStyleOpts, N_STYLES}, {"pattern", kCodes, N_CODES},
-        {"latch", kOffOn, 2}, {"swing_on", kSwingOpts, 2},
-        {"tempo_src", kTempoOpts, 2}, {"key", kKeyOpts, 14}, {"scale", kScaleOpts, N_SCALES},
+        {"latch", kOffOn, 2}, {"style_snd", kOffOn, 2}, {"swing_on", kSwingOpts, 2},
+        {"tempo_src", kTempoOpts, 2}, {"key", kKeyOpts, 14}, {"scale", kScaleMenu, N_SCALES + 1},
         {"tech", kTechOpts, 3}, {"stroke", kStrokeOpts, 4}, {"register", kRegisterOpts, 4},
         {"legato", kOffOn, 2}, {"slides", kOffOn, 2}, {"mute_rule", kMuteRuleOpts, 3}, {"ghost", kOffOn, 2},
     };
@@ -480,6 +491,31 @@ static void apply_style(player_t *p, int style) {
     }
 }
 
+/* Style Sound: the bass and amp of the style's first built-in preset, as that
+ * preset would set them (bass from tick, amp with the next note). A style
+ * with no preset of its own sends nothing. */
+static void style_sound(player_t *p, int style) {
+    if (style < 0 || style >= N_STYLES) return;
+    char sty[48]; snprintf(sty, sizeof sty, "\"sty\":\"%s\"", kStyles[style].name);
+    for (int j = 0; j < N_PRESETS; j++) {
+        const char *st = kPresets[j].state;
+        if (!strstr(st, sty)) continue;
+        for (int g = 0; g < N_BASS; g++) {
+            char k[24]; snprintf(k, sizeof k, "\"b_%s\":", kBass[g].key);
+            const char *q = strstr(st, k);
+            if (q) { p->bass[g] = atoi(q + strlen(k)); p->bass_dirty |= 1u << g; }
+        }
+        int any = 0;
+        for (int a = 0; a < N_AMP; a++) {
+            char k[24]; snprintf(k, sizeof k, "\"a_%s\":", kAmp[a].key);
+            const char *q = strstr(st, k);
+            if (q) { p->amp[a] = atoi(q + strlen(k)); any = 1; }
+        }
+        if (any) p->amp_pending = 1;
+        return;
+    }
+}
+
 static void set_value(player_t *p, int i, int v) {
     const param_def_t *d = &PARAMS[i];
     if (!strcmp(d->key, "pattern")) {
@@ -501,6 +537,8 @@ static void set_value(player_t *p, int i, int v) {
         p->relist_until = p->now + 18000;
         apply_style(p, v);
         set_value(p, pidx("pattern"), 0);
+        /* A saved set or a preset restores its own sound right after this. */
+        if (val(p, "style_snd")) style_sound(p, v);
     }
     if (!strcmp(d->key, "pattern")) {
         int g = play_g(val(p, "style"), v);
@@ -513,15 +551,21 @@ static void set_value(player_t *p, int i, int v) {
 
 /* ---- the song: key and tempo ---- */
 static void read_key(player_t *p) {
-    int key = val(p, "key");
+    int key = val(p, "key"), scale = val(p, "scale");
     p->root = -1; p->steps = -1;
-    if (key == 1) return;
-    if (key >= 2) { p->root = key - 2; p->steps = kScaleParent[val(p, "scale")]; return; }
+    if (key == 1) return;                                       /* Off */
+    /* Key and Scale each follow the host (Host) or are fixed. Not provided:
+     * no key, and harmonies use parallel intervals. */
     move_info_t mi;
-    if (move_info_read(&mi) && mi.valid && mi.root_note >= 0 && mi.root_note <= 11) {
-        int st = scale_by_name(mi.scale);
-        if (st >= 0) { p->root = mi.root_note; p->steps = st; }
-    }
+    int host = (key == 0 || scale == 0) && move_info_read(&mi) && mi.valid;
+    int root = key >= 2 ? key - 2 : (host && mi.root_note >= 0 && mi.root_note <= 11 ? mi.root_note : -1);
+    if (root < 0) return;
+    int steps = scale >= 1 ? kScaleParent[scale - 1] : (host && mi.scale[0] ? scale_by_name(mi.scale) : -1);
+    if (key == 0 && scale == 0 && steps < 0) return;            /* the host's scale has no seven notes */
+    /* A key set by hand with Scale Host and no scale from the host: Major, the
+     * Scale knob's own default before it had Host. */
+    if (scale == 0 && steps < 0 && !(host && mi.scale[0])) steps = 0;
+    p->root = root; p->steps = steps;
 }
 
 static double tempo(const player_t *p) {
@@ -908,7 +952,11 @@ static void *create_instance(const char *module_dir, const char *config_json) {
     parse_patterns();
     memset(p, 0, sizeof *p);
     for (int i = 0; i < N_PARAMS; i++) p->value[i] = PARAMS[i].def;
+    /* Natural, but not its SOUND: a new PLAYER must not retune the bass and
+     * amp it was put in front of; Style Sound answers a style the user chooses. */
+    p->value[pidx("style_snd")] = 0;
     set_value(p, pidx("style"), 0);
+    p->value[pidx("style_snd")] = PARAMS[pidx("style_snd")].def;
     p->mode_was = -1;
     p->last_beat = -1.0;
     p->off_at = -1.0;
@@ -1056,9 +1104,9 @@ static int build_params_json(const player_t *p, char *buf, int len) {
 
 /* Pages. Each parameter is on exactly one page. */
 static const struct { const char *id, *name; const char *keys[9]; } kPages[] = {
-    {"root",  "Plank PLAYER", {"mode", "style", "pattern", "groove", "intensity", "swing", "humanize", "latch", NULL}},
+    {"root",  "Plank PLAYER", {"mode", "style", "pattern", "groove", "intensity", "swing", "style_snd", "latch", NULL}},
     {"song",  "Song",         {"tempo_src", "bpm", "key", "scale", "swing_on", NULL}},
-    {"hands", "Hands",        {"tech", "stroke", "register", "length", "legato", "slides", NULL}},
+    {"hands", "Hands",        {"tech", "stroke", "register", "length", "legato", "slides", "humanize", NULL}},
     {"touch", "Touch",        {"mute", "mute_rule", "accent", "ghost", "ghost_vel", "pop_split", NULL}},
 };
 #define N_PAGES ((int)(sizeof(kPages) / sizeof(kPages[0])))
@@ -1176,6 +1224,15 @@ static void set_param(void *inst, const char *key, const char *v) {
             if (!q) continue;
             set_value(p, i, atoi(q + strlen(s)));
         }
+        /* v2 put Host at the top of the Scale menu. Before it, a fixed scale
+         * was its index, and Key Host took the set's scale whatever the Scale
+         * knob said — so that becomes Scale Host. */
+        {
+            const char *ver = strstr(v, "\"v\":");
+            int version = ver ? atoi(ver + 4) : 1;
+            const char *q = strstr(v, "\"scale\":");
+            if (version < 2 && q) set_value(p, pidx("scale"), val(p, "key") == 0 ? 0 : atoi(q + 8) + 1);
+        }
         read_key(p);
         return;
     }
@@ -1216,7 +1273,7 @@ static int get_param(void *inst, const char *key, char *buf, int len) {
     if (!strcmp(key, "chain_params")) return build_params_json(p, buf, len);
     if (!strcmp(key, "state")) {
         int g = play_g(val(p, "style"), val(p, "pattern"));
-        int n = snprintf(buf, len, "{\"v\":1,\"sty\":\"%s\",\"pat\":\"%s\"", kStyles[val(p, "style")].name,
+        int n = snprintf(buf, len, "{\"v\":2,\"sty\":\"%s\",\"pat\":\"%s\"", kStyles[val(p, "style")].name,
                          g >= 0 ? kPatterns[g].name : kCodes[val(p, "pattern")]);
         for (int i = 0; i < N_PARAMS; i++)
             if (strcmp(PARAMS[i].key, "style") && strcmp(PARAMS[i].key, "pattern"))
