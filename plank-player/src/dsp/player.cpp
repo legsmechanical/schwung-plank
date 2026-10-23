@@ -318,6 +318,9 @@ static const param_def_t PARAMS[] = {
     {"tempo_src",  "Tempo From",  K_ENUM,  0,   1,   0, NULL},
     {"bpm",        "Tempo",       K_INT,  40, 240, 120, "bpm"},
     {"key",        "Key",         K_ENUM,  0,  13,   0, NULL},
+    /* When a Style or Pattern change made while playing takes effect: the
+     * same choices as dAVEBOx's Launch. Default 1-bar. */
+    {"change_q",   "Change At",   K_ENUM,  0,   5,   5, NULL},
     {"scale",      "Scale",       K_ENUM,  0,  N_SCALES,     0, NULL},   /* 0 Host, then kScaleOpts */
     /* the hands */
     {"tech",       "Technique",   K_ENUM,  0,   2,   0, NULL},
@@ -340,6 +343,8 @@ static const char *kModeOpts[]     = {"Off", "Shape", "Pattern"};
 static const char *kOffOn[]        = {"Off", "On"};
 static const char *kSwingOpts[]    = {"16ths", "8ths"};
 static const char *kTempoOpts[]    = {"Host", "Manual"};
+static const char *kChangeQOpts[]  = {"Now", "1/16", "1/8", "1/4", "1/2", "1-bar"};
+static const int   kChangeQSteps[] = {1, 1, 2, 4, 8, 16};   /* in 16ths; the PLAYER plays 16ths, so Now = 1/16 */
 static const char *kKeyOpts[]      = {"Host", "Off", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *kTechOpts[]     = {"Finger", "Pick", "Slap"};
 static const char *kStrokeOpts[]   = {"Alternate", "Down Only", "Beat 8ths", "Beat 16ths"};
@@ -351,7 +356,7 @@ static int enum_opts(const char *key, const char *const **opts) {
     static const struct { const char *key; const char *const *opts; int n; } t[] = {
         {"mode", kModeOpts, 3}, {"style", kStyleOpts, N_STYLES}, {"pattern", kCodes, N_CODES},
         {"latch", kOffOn, 2}, {"style_snd", kOffOn, 2}, {"swing_on", kSwingOpts, 2},
-        {"tempo_src", kTempoOpts, 2}, {"key", kKeyOpts, 14}, {"scale", kScaleMenu, N_SCALES + 1},
+        {"tempo_src", kTempoOpts, 2}, {"key", kKeyOpts, 14}, {"change_q", kChangeQOpts, 6}, {"scale", kScaleMenu, N_SCALES + 1},
         {"tech", kTechOpts, 3}, {"stroke", kStrokeOpts, 4}, {"register", kRegisterOpts, 4},
         {"legato", kOffOn, 2}, {"slides", kOffOn, 2}, {"mute_rule", kMuteRuleOpts, 3}, {"ghost", kOffOn, 2},
     };
@@ -914,17 +919,19 @@ static void pattern_tick(player_t *p, out_t *o, int frames, double sr) {
     /* a note's length ran out */
     if (p->off_at >= 0 && now + 1e-9 >= p->off_at) { release_all(p, o); p->off_at = -1; }
 
-    /* A change that arrives in the bar's first 16th — the downbeat played,
-     * nothing after it yet — belongs to THIS bar. A host writes automation
-     * between blocks, and dAVEBOx renders its sequencer after every chain in
-     * the block: a Pattern point on the bar line arrives just after this tick
-     * crossed it, and without this it plays a whole bar late. */
-    if ((p->next_step & 15) == 1) p->play_g = play_g(val(p, "style"), val(p, "pattern"));
+    /* Change At: a Style or Pattern change made while playing waits for the
+     * next boundary (default the bar line, as a clip launch does). One that
+     * arrives in a boundary's first 16th — its first hit played, nothing after
+     * it yet — belongs to THAT boundary. A host writes automation between
+     * blocks, and dAVEBOx renders its sequencer after every chain in the block:
+     * a point on the line arrives just after this tick crossed it, and without
+     * this it plays a whole unit late. */
+    const int q = kChangeQSteps[val(p, "change_q")];
+    if (q > 1 && (p->next_step % q) == 1) p->play_g = play_g(val(p, "style"), val(p, "pattern"));
 
     int guard = 0;
     while (step_time(p, p->next_step) <= now + 1e-9 && guard++ < 4) {
-        /* A Style or Pattern change waits for the bar line, as a clip launch does. */
-        if ((p->next_step & 15) == 0) p->play_g = play_g(val(p, "style"), val(p, "pattern"));
+        if ((p->next_step % q) == 0) p->play_g = play_g(val(p, "style"), val(p, "pattern"));
         if (p->play_g < 0) {
             /* An empty code: a bar of rest. Lets go of what was ringing. */
             if (sounding(p) >= 0) release_all(p, o);
@@ -1112,7 +1119,7 @@ static int build_params_json(const player_t *p, char *buf, int len) {
 /* Pages. Each parameter is on exactly one page. */
 static const struct { const char *id, *name; const char *keys[9]; } kPages[] = {
     {"root",  "Plank PLAYER", {"mode", "style", "pattern", "groove", "intensity", "swing", "style_snd", "latch", NULL}},
-    {"song",  "Song",         {"tempo_src", "bpm", "key", "scale", "swing_on", NULL}},
+    {"song",  "Song",         {"tempo_src", "bpm", "key", "scale", "swing_on", "change_q", NULL}},
     {"hands", "Hands",        {"tech", "stroke", "register", "length", "legato", "slides", "humanize", NULL}},
     {"touch", "Touch",        {"mute", "mute_rule", "accent", "ghost", "ghost_vel", "pop_split", NULL}},
 };

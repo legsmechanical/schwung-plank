@@ -240,6 +240,24 @@ int main() {
     { size_t m0 = evs.size(); run(3.8);
       bool on_in_bar = false; for (size_t i = m0; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0) on_in_bar = true;
       check(!on_in_bar, "a Pattern change just after the bar line (its first 16th) plays in THIS bar, not a bar late"); }
+    /* Change At, the same choices as dAVEBOx's Launch. 1/4: the next beat. Disco 1A
+     * plays, 4D is empty (rests): the switch is when the notes stop. */
+    {
+        auto last_on = [](size_t from) { double t = -1; for (size_t i = from; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0) t = evs[i].beat; return t; };
+        fresh(); api->set_param(inst, "change_q", "1/4"); api->set_param(inst, "style", "Disco"); api->set_param(inst, "pattern", "1A"); chord_on(E); run(2.3);
+        api->set_param(inst, "pattern", "4D");                  /* mid-beat */
+        size_t m0 = evs.size(); run(3.0);
+        double t = last_on(m0);
+        check(t < 3.0 - 1e-6, "Change At 1/4: a mid-beat change takes effect at the next BEAT (no notes from beat 3), not the next half bar or bar");
+        fresh(); api->set_param(inst, "change_q", "1/4"); api->set_param(inst, "style", "Disco"); api->set_param(inst, "pattern", "1A"); chord_on(E); run(2.05);
+        api->set_param(inst, "pattern", "4D");                  /* just after the beat-2 line */
+        m0 = evs.size(); run(3.0);
+        check(last_on(m0) < 0, "... and one just after a beat line takes that beat");
+        fresh(); check(gp("change_q") == "1-bar" || atoi(gp("change_q").c_str()) == 5, "Change At defaults to 1-bar (as before)");
+        std::string hj = gp("ui_hierarchy");
+        size_t song = hj.find("\"song\":"), hands = hj.find("\"hands\":"), sk = hj.find("\"swing_on\",\"change_q\"]", song);
+        check(sk != std::string::npos && sk < hands, "Change At is on the Song page (knob 6)");
+    }
     fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on(E); run(1.0);
     api->set_param(inst, "pattern", "Root Rock: 3A Driving Octaves");
     size_t m = evs.size(); run(2.75);
