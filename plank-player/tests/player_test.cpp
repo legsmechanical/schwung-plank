@@ -233,6 +233,31 @@ int main() {
     api->set_param(inst, "pattern", "2A"); { size_t m0 = evs.size(); run(4.0);
       bool back = false; for (size_t i = m0; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0) back = true;
       check(back, "... and a real code plays again from the next bar"); }
+    /* A change that lands just AFTER the bar line (its first 16th: automation
+     * written after this block's tick) is this bar's, not the next one's. */
+    fresh(); api->set_param(inst, "style", "Disco"); api->set_param(inst, "pattern", "1A"); chord_on(E); run(4.05);
+    api->set_param(inst, "pattern", "4D");
+    { size_t m0 = evs.size(); run(3.8);
+      bool on_in_bar = false; for (size_t i = m0; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0) on_in_bar = true;
+      check(!on_in_bar, "a Pattern change just after the bar line (its first 16th) plays in THIS bar, not a bar late"); }
+    /* Change At, the same choices as dAVEBOx's Launch. 1/4: the next beat. Disco 1A
+     * plays, 4D is empty (rests): the switch is when the notes stop. */
+    {
+        auto last_on = [](size_t from) { double t = -1; for (size_t i = from; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0x90 && evs[i].b > 0) t = evs[i].beat; return t; };
+        fresh(); api->set_param(inst, "change_q", "1/4"); api->set_param(inst, "style", "Disco"); api->set_param(inst, "pattern", "1A"); chord_on(E); run(2.3);
+        api->set_param(inst, "pattern", "4D");                  /* mid-beat */
+        size_t m0 = evs.size(); run(3.0);
+        double t = last_on(m0);
+        check(t < 3.0 - 1e-6, "Change At 1/4: a mid-beat change takes effect at the next BEAT (no notes from beat 3), not the next half bar or bar");
+        fresh(); api->set_param(inst, "change_q", "1/4"); api->set_param(inst, "style", "Disco"); api->set_param(inst, "pattern", "1A"); chord_on(E); run(2.05);
+        api->set_param(inst, "pattern", "4D");                  /* just after the beat-2 line */
+        m0 = evs.size(); run(3.0);
+        check(last_on(m0) < 0, "... and one just after a beat line takes that beat");
+        fresh(); check(gp("change_q") == "1-bar" || atoi(gp("change_q").c_str()) == 5, "Change At defaults to 1-bar (as before)");
+        std::string hj = gp("ui_hierarchy");
+        size_t song = hj.find("\"song\":"), hands = hj.find("\"hands\":"), sk = hj.find("\"swing_on\",\"change_q\"]", song);
+        check(sk != std::string::npos && sk < hands, "Change At is on the Song page (knob 6)");
+    }
     fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on(E); run(1.0);
     api->set_param(inst, "pattern", "Root Rock: 3A Driving Octaves");
     size_t m = evs.size(); run(2.75);
@@ -334,6 +359,54 @@ int main() {
     check(h.find("\"root\":{\"label\":\"Plank PLAYER\",\"list_param\":\"preset\",\"count_param\":\"preset_count\",\"name_param\":\"preset_name\"") != std::string::npos
           && h.find("\"presets\"") == std::string::npos && h.find("\"touch\"") != std::string::npos,
           "the presets are on root (the first page); song, hands, touch below it");
+
+    /* ---- Style Sound: a style sends its first preset's bass and amp ---- */
+    {
+        auto first = [](const char *style) -> const char * {
+            char k[48]; snprintf(k, sizeof k, "\"sty\":\"%s\"", style);
+            for (int j = 0; j < N_PRESETS; j++) if (strstr(kPresets[j].state, k)) return kPresets[j].state;
+            return NULL; };
+        auto num = [](const char *st, const char *key) { const char *q = strstr(st, key); return q ? atoi(q + strlen(key)) : -999; };
+        player_t *pp;
+        fresh(); run(0.05); pp = (player_t *)inst;
+        check(last_cc(20) < 0 && !pp->amp_pending, "a NEW PLAYER does not retune the bass or amp it is put in front of");
+        const char *rr = first("Root Rock");
+        fresh(); api->set_param(inst, "style", "Root Rock"); run(0.05); pp = (player_t *)inst;
+        check(rr && last_cc(20) == (num(rr, "\"b_pickup\":") * 127 + 50) / 100, "Style Sound on (default): Root Rock sends its first preset's bass from tick (Pickup)");
+        check(pp->amp_pending && pp->amp[1] == num(rr, "\"a_gain\":"), "... and arms its amp for the next note (its Gain)");
+        size_t m0 = evs.size(); send(0x90, 40, 100); run(0.02);
+        int g86 = -1; for (size_t i = m0; i < evs.size(); i++) if ((evs[i].s & 0xF0) == 0xB0 && evs[i].a == 86) g86 = evs[i].b;
+        check(g86 >= 0, "... which the next note carries (CC 86)");
+        send(0x80, 40, 0); run(0.05);
+        fresh(); api->set_param(inst, "style_snd", "Off"); api->set_param(inst, "style", "Root Rock"); run(0.05); pp = (player_t *)inst;
+        check(last_cc(20) < 0 && !pp->amp_pending, "Style Sound Off: a style sends no bass and no amp");
+        fresh(); api->set_param(inst, "style", "Literal"); run(0.05); pp = (player_t *)inst;
+        check(last_cc(20) < 0 && !pp->amp_pending, "a style with no preset of its own (Literal) sends nothing");
+        std::string hj = gp("ui_hierarchy");
+        size_t root = hj.find("\"root\":"), hands = hj.find("\"hands\":"), touch = hj.find("\"touch\":");
+        size_t rk = hj.find("\"style_snd\",\"latch\"", root), hk = hj.find("\"slides\",\"humanize\"]", hands);
+        check(rk != std::string::npos && rk < hands, "Style Sound is on the main page, where Humanize was (knob 7)");
+        check(hk != std::string::npos && hk < touch, "Humanize moved to Hands (knob 7)");
+    }
+
+    /* ---- Scale has its own Host ---- */
+    fresh(); g_info_ok = 1; g_info_root = 4; strcpy(g_info_scale, "Minor"); run(0.2);
+    check(gp("key_now") == "E Minor", "Key Host + Scale Host (the defaults): the set's E minor");
+    api->set_param(inst, "key", "D"); check(gp("key_now") == "D Minor", "Key D by hand, Scale Host: the set's scale on D");
+    api->set_param(inst, "key", "Host"); api->set_param(inst, "scale", "Dorian");
+    check(gp("key_now") == "E Dorian", "Key Host, Scale Dorian by hand: the set's root, dorian");
+    g_info_ok = 0;
+    fresh(); api->set_param(inst, "key", "G"); check(gp("key_now") == "G Major", "Key by hand, Scale Host, no host scale: major (the old default)");
+    fresh(); api->set_param(inst, "state", "{\"v\":1,\"sty\":\"Root Rock\",\"pat\":\"1A Root 8ths\",\"key\":0,\"scale\":3}");
+    check(val((player_t *)inst, "scale") == 0, "v1, Key Host: Scale Host");
+    fresh(); api->set_param(inst, "state", "{\"v\":1,\"sty\":\"Root Rock\",\"pat\":\"1A Root 8ths\",\"key\":9,\"scale\":1}");
+    check(gp("key_now") == "G Minor", "v1, Key G + Scale Minor (index 1): still G minor");
+    {
+        std::string st2 = gp("state");
+        check(st2.find("\"v\":2") != std::string::npos && st2.find("\"scale\":2") != std::string::npos, "saved as v2, Minor at its new place (2)");
+        fresh(); api->set_param(inst, "state", st2.c_str());
+        check(gp("key_now") == "G Minor", "... and a v2 state is not migrated twice");
+    }
 
     printf("\n%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
