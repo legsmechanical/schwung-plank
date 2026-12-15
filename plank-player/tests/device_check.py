@@ -90,10 +90,15 @@ with SchwungBus() as bus:
         check(bool(us) and max(us) < 600, "one string stays well inside the block budget on the device")
         note(bus, 52, False); bus.wait_frame(20)
         put(bus, "synth:ring", "0"); put(bus, "synth:tone", "50"); bus.wait_frame(10)
-        bus.inject_midi(bytes([0x2B, 0xB0, 105, 127])); bus.wait_frame(10)
-        check(near(rd(bus, "synth:tone"), 100), "a protocol CC on cable 2 overrides a setting (Tone reads %s)" % rd(bus, "synth:tone"))
+        # Brightness (CC 116), not Tone (CC 105): stock's chain takes CCs 102-109
+        # from OUTSIDE the slot as absolute knob automation before the MIDI FX and
+        # the synth (chain_midi.c, "consumed even if unmapped"). PLAYER's own
+        # 102-109 come after that and do arrive (Style Sound below proves 105).
+        put(bus, "synth:bright", "50"); bus.wait_frame(10)
+        bus.inject_midi(bytes([0x2B, 0xB0, 116, 127])); bus.wait_frame(10)
+        check(near(rd(bus, "synth:bright"), 100), "a protocol CC on cable 2 overrides a setting (Brightness reads %s)" % rd(bus, "synth:bright"))
         bus.inject_midi(bytes([0x2B, 0xB0, 119, 0])); bus.wait_frame(10)
-        check(near(rd(bus, "synth:tone"), 50), "... and CC 119 hands it back (%s)" % rd(bus, "synth:tone"))
+        check(near(rd(bus, "synth:bright"), 50), "... and CC 119 hands it back (%s)" % rd(bus, "synth:bright"))
         check(rd(bus, "synth:ring") == "0.000", "a setting can be written and read back")
 
         # ---- Plank PLAYER in front ----
@@ -101,7 +106,7 @@ with SchwungBus() as bus:
         ok = wait_for(bus, "midi_fx_count", lambda v: v == "1") == "1"
         check(ok, "Plank PLAYER loads as the slot's MIDI effect")
         put(bus, "midi_fx1:mode", "Pattern"); put(bus, "midi_fx1:style", "Dub"); bus.wait_frame(20)
-        check(rd(bus, "midi_fx1:pattern") == "1A" and rd(bus, "midi_fx1:groove") == "Deep Line", "Style Dub brings its first pattern (1A, Groove Deep Line)")
+        check(rd(bus, "midi_fx1:pattern") == "1A" and rd(bus, "midi_fx1:groove") == "1A Deep Line", "Style Dub brings its first pattern (1A, Groove 1A Deep Line)")
         bus.wait_frame(20)
         check(near(rd(bus, "synth:ring"), 40), "the style's feel reaches Plank as an override (Ring reads %s, what plays)" % rd(bus, "synth:ring"))
         put(bus, "midi_fx1:style", "Root Rock"); bus.wait_frame(20)
@@ -120,7 +125,7 @@ with SchwungBus() as bus:
         # ---- Plank AMP after it, and a built-in preset that sets all three ----
         put(bus, "fx1:module", "plank-amp")
         v = wait_for(bus, "fx1:voice", lambda v: v != "")
-        check(v == "Rock", "Plank AMP loads after them (voice %s)" % v)
+        check(v == "SVT", "Plank AMP loads after them on its default voice (%s)" % v)
         n = rd(bus, "midi_fx1:preset_count")
         check(n is not None and int(n) >= 30, "PLAYER serves its built-in presets (%s)" % n)
         put(bus, "midi_fx1:preset", "Dub Pressure"); bus.wait_frame(30)
@@ -129,6 +134,20 @@ with SchwungBus() as bus:
         note(bus, 45, True, 110); bus.wait_frame(30); note(bus, 45, False); bus.wait_frame(30)
         check(rd(bus, "fx1:voice") == "Sub" and rd(bus, "fx1:cab") == "1x15",
               "... and the first note takes its amp to Plank AMP (voice %s, cab %s)" % (rd(bus, "fx1:voice"), rd(bus, "fx1:cab")))
+
+        # ---- Style Sound: a style sets bass + amp like its first preset (Goth Melody) ----
+        # Bass from PLAYER's tick (reaches the synth at once); amp with the next
+        # note through process_midi (on stock, tick output never reaches audio FX).
+        put(bus, "midi_fx1:style_snd", "On"); put(bus, "midi_fx1:style", "Goth"); bus.wait_frame(30)
+        check(near(rd(bus, "synth:tone"), 80), "Style Sound: Goth sets Plank's tone at once (%s, was 20)" % rd(bus, "synth:tone"))
+        check(rd(bus, "fx1:voice") == "Sub", "... and holds the amp until a note (voice %s)" % rd(bus, "fx1:voice"))
+        note(bus, 45, True, 110); bus.wait_frame(30); note(bus, 45, False); bus.wait_frame(30)
+        check(rd(bus, "fx1:voice") == "SansAmp" and rd(bus, "fx1:cab") == "4x10" and near(rd(bus, "fx1:gain"), 30),
+              "... then the note takes Goth's amp to Plank AMP (voice %s, cab %s, gain %s)" % (rd(bus, "fx1:voice"), rd(bus, "fx1:cab"), rd(bus, "fx1:gain")))
+        put(bus, "midi_fx1:style_snd", "Off"); put(bus, "midi_fx1:style", "Funk"); bus.wait_frame(30)
+        note(bus, 45, True, 110); bus.wait_frame(30); note(bus, 45, False); bus.wait_frame(30)
+        check(near(rd(bus, "synth:tone"), 80) and rd(bus, "fx1:voice") == "SansAmp" and rd(bus, "fx1:cab") == "4x10",
+              "Style Sound Off: Funk changes neither bass nor amp (tone %s, voice %s, cab %s)" % (rd(bus, "synth:tone"), rd(bus, "fx1:voice"), rd(bus, "fx1:cab")))
         put(bus, "midi_fx1:mode", "Off"); bus.wait_frame(20)
         check(rd(bus, "synth:tone") == "50.000" and rd(bus, "synth:ring") == "0.000", "Mode Off hands Plank its own settings back")
     finally:
