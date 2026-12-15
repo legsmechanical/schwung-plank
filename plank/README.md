@@ -24,27 +24,58 @@ Manager installs the other two with it.
 - The octave below, C2 to G#2, is articulation pads: Mute, slide down, Finger, slide up, Pick,
   Slap, Legato, Ring, Alt Pick. A pad works while held and never moves a knob.
 
-**Pages**
-
-| Page | Knobs |
-|---|---|
-| Plank | Pickup Pos · Brightness · Tone · Thump · Sustain · Ring · Saturation · Volume |
-| Attack | Style · Strike Hard · Mute · Alt Pick · Pick Depth · Noise |
-| Fretting | Legato · Glide · Glide Time · Frets · Retrigger · Slide Time |
-| Output | Volume · Pan · Saturation · EQ 100Hz · 250Hz · 500Hz · 1.5kHz · 3kHz |
-| MIDI | Fine Tune · Bend Range · AT Range · Vel Sens |
-
-- **Pickup Pos**: low is fat and neck-ish, high nasal and bridge-ish.
-- **Style**: Off, Finger, Pick or Slap. A style only replaces **Strike Hard** with a set value,
-  so Off with Strike Hard at 100 is Slap.
-- **Ring**: how far letting go damps the string. 0 stops it dead; 100 lets it ring out.
-- **Noise**: the hands' own sounds (finger and pick noise, fret clank, slide rub). 0 is clean.
+Every knob is described under **Parameters** below.
 
 **Presets.** Plank's root page browses Punk Labs' 9 basses for playing it on its own (J-Bass,
 Disco, Gargantuan…). For the whole chain, use PLAYER's presets instead.
 
-**With Plank PLAYER** in front, the player sets the bass's feel for its style. Plank's knobs show
-what is playing; turn one and it is yours again. PLAYER's Mode Off hands every one back.
+## How it fits the suite
+
+```
+your notes ─► Plank PLAYER ──notes + how to play them──► Plank ──audio──► Plank AMP
+```
+
+- **Plank is the bass**: one modeled string, Punk Labs' OneTrick CHONK model. On its own it plays
+  what you play, with the articulation pads below its range.
+- **Plank PLAYER** in front is the bass player. Before each note it sends controls that say how
+  to play it: finger, pick or slap, stroke direction, palm mute, ghost note, hammer-on or slide.
+  Without PLAYER, the same things come from Plank's knobs and pads.
+- **Who owns a setting.** A PLAYER style sets Plank's feel as overrides. Plank's knobs show what
+  is playing; turn one and it is yours again, and it is saved with the set. PLAYER's Mode Off
+  hands every setting back.
+- **Two preset banks.** Plank's own 9 are Punk Labs' basses, for playing it without PLAYER.
+  PLAYER's 38 set the whole chain, Plank and Plank AMP included.
+- **Plank AMP** after it is the amp and cabinet.
+
+## Parameters
+
+| Page | Setting | What it does |
+|---|---|---|
+| Plank | **Pickup Pos** | Where the pickup sits: low is fat and neck-ish, high nasal and bridge-ish |
+| | **Brightness** | How bright the string is |
+| | **Tone** | The passive tone control, a low-pass from 300 to 2500 Hz |
+| | **Thump** | The body of the attack (out of circuit while Mute or Legato is on) |
+| | **Sustain** | How long a held note rings |
+| | **Ring** | How far letting go damps the string: 0 stops it dead, 100 lets it ring out |
+| | **Saturation**, **Volume** | Output drive and level (also on Output) |
+| Attack | **Style** | Off, Finger, Pick or Slap. A style only replaces Strike Hard with a set value, so Off with Strike Hard at 100 is Slap |
+| | **Strike Hard** | Soft to hard attack |
+| | **Mute** | Palm mute: damped, dull, with extra thump |
+| | **Alt Pick** | Notes alternate down and up; a rest of about a second starts on a downstroke |
+| | **Pick Depth** | How different an upstroke sounds from a downstroke |
+| | **Noise** | The hands' own sounds: finger and pick noise, fret clank, slide rub. 0 is clean |
+| Fretting | **Legato** | Glides between held notes and takes the pluck out |
+| | **Glide**, **Glide Time** | Slides between held notes, keeping the pluck, over this time (0–500 ms) |
+| | **Frets** | A glide walks up the frets (on) or slides smoothly (off) |
+| | **Retrigger** | On: every note re-plucks. Off: a same-velocity note re-pitches the ringing string |
+| | **Slide Time** | Milliseconds per fret a slide takes |
+| Output | **Volume** | Level, −60 to +6 dB |
+| | **Pan**, **Saturation** | Position and drive |
+| | **EQ** | Five bands: 100 Hz, 250 Hz, 500 Hz, 1.5 kHz, 3 kHz |
+| MIDI | **Fine Tune** | ±100 cents |
+| | **Bend Range** | Pitch-wheel range, up to 12 semitones |
+| | **AT Range** | How far aftertouch bends, −2 to +2 semitones |
+| | **Vel Sens** | How far velocity moves the sound; at 0 every note plays as 80 |
 
 The full manual follows.
 
@@ -205,7 +236,7 @@ A release and a new press inside one audio block now re-pluck (upstream's
 edge-detected trigger never saw the zone at 0, so a sequenced repeat at one
 velocity was silent).
 
-## Behaviours that read as broken knobs
+## Behaviors that read as broken knobs
 
 Both are upstream's design, and both were measured rather than assumed:
 
@@ -270,7 +301,7 @@ filter's corners. Deliberately unsmoothed — it has to be right at the trigger
 edge, and a ramp between strokes would make every pluck half of each.
 
 The third splits **Glide** and **Frets** out of Legato. Upstream welded three
-behaviours together: `stringSlide` glided only under `articulationLegato`, and
+behaviors together: `stringSlide` glided only under `articulationLegato`, and
 `quantizeFrets` fretted only under Legato or an active slide pad. They are now
 their own controls, with `glideTerm = max(legato, glide)`, `articulationFrets`
 defaulting on, and the hard-coded 35 ms replaced by a `glideTime` slider that
