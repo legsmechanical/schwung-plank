@@ -6,10 +6,44 @@ Ported from [**OneTrick CHONK**](https://punklabs.com/ot-chonk) by **Punk Labs
 LLC** — the bass model is entirely theirs. *It is free as in rights, not as in
 beer: if you play this, [buy a copy](https://punklabs.com/ot-chonk).*
 
-One modelled string: bridge and nut terminations, a pickup tapped part-way
+One modeled string: bridge and nut terminations, a pickup tapped part-way
 along it, a finger pluck and a noise transient at the strike. A hard note rings
 differently from a soft one because the string is being hit harder — not
 because a different sample was chosen.
+
+## User guide
+
+**Set it up.** Load Plank as a slot's instrument. For the whole rig, put **Plank PLAYER** in the
+slot's MIDI effect and **Plank AMP** in its audio effect; installing Plank PLAYER from Schwung
+Manager installs the other two with it.
+
+**Play it.**
+- One string, played monophonically, from C3 to G6 (MIDI 48 to 91); notes outside that are
+  ignored. A new note takes the string over; letting go hands it back to the note still held.
+- Play hard (velocity 108 and up) and it slaps.
+- The octave below, C2 to G#2, is articulation pads: Mute, slide down, Finger, slide up, Pick,
+  Slap, Legato, Ring, Alt Pick. A pad works while held and never moves a knob.
+
+**Pages**
+
+| Page | Knobs |
+|---|---|
+| Plank | Pickup Pos · Brightness · Tone · Thump · Sustain · Ring · Saturation · Volume |
+| Attack | Style · Strike Hard · Mute · Alt Pick · Pick Depth · Noise |
+| Fretting | Legato · Glide · Glide Time · Frets · Retrigger · Slide Time |
+| Output | Volume · Pan · Saturation · EQ 100Hz · 250Hz · 500Hz · 1.5kHz · 3kHz |
+| MIDI | Fine Tune · Bend Range · AT Range · Vel Sens |
+
+- **Pickup Pos**: low is fat and neck-ish, high nasal and bridge-ish.
+- **Style**: Off, Finger, Pick or Slap. A style only replaces **Strike Hard** with a set value,
+  so Off with Strike Hard at 100 is Slap.
+- **Ring**: how far letting go damps the string. 0 stops it dead; 100 lets it ring out.
+- **Noise**: the hands' own sounds (finger and pick noise, fret clank, slide rub). 0 is clean.
+
+**With Plank PLAYER** in front, the player sets the bass's feel for its style. Plank's knobs show
+what is playing; turn one and it is yours again. PLAYER's Mode Off hands every one back.
+
+The full manual follows.
 
 ---
 

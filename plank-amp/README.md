@@ -1,8 +1,37 @@
 # Plank AMP
 
 A light bass amp and speaker cabinet for Schwung / Move, as an audio effect.
-Built to sit behind [Plank](https://github.com/legsmechanical/schwung-plank)
+Built to sit behind [Plank](../plank)
 and Plank PLAYER; any bass works.
+
+## User guide
+
+**Set it up.** Put Plank AMP in the audio effect of a slot playing **Plank**, or any bass. Plank
+PLAYER's presets, and its styles with Style Sound on, set the amp too: it changes with the next
+note you play.
+
+**Knobs**: Voice · Gain · Bass · Mid · Treble · Blend · Comp · Cab, and **Level**, **Width** and
+**Room** in the list.
+
+| Voice | Sounds like |
+|---|---|
+| Clean | a clean bass head |
+| Vintage | a warm valve preamp |
+| SVT | an Ampeg SVT preamp |
+| SansAmp | a Tech 21 SansAmp Bass Driver DI (Mid is its Presence) |
+| Glass | a CMOS bass drive in the Darkglass Microtubes manner |
+| Sub | round and deep |
+
+- **Gain** is drive, not volume. The voices are matched in loudness, so changing voice changes
+  the character, not the level.
+- **Blend**: below 200 Hz the amp's lows fade to a clean DI as you turn it up, while the grit
+  stays on top, like a blend pedal in front of the cabinet.
+- **Comp**: a compressor in front of the amp.
+- **Cab**: 8x10, 4x10 or 1x15 bass cabinets, or DI for none. The 1x15 gives up the top early.
+- **Width**: stereo above 250 Hz; the lows stay centered. **Room**: the space the cabinet is
+  played in. 0 is dry; the lows always stay dry.
+
+---
 
 The voices come from four open-source sources:
 

@@ -1,0 +1,30 @@
+{
+  "version": "0.3.0",
+  "download_url": "https://github.com/legsmechanical/schwung-plank/releases/download/v0.3.0/plank-player-module.tar.gz",
+  "name": "Plank PLAYER",
+  "description": "A bass player for Plank. Shape mode plays what you play the way a genre's bassist would (finger, pick or slap, muting, ghosts, hammer-ons and slides); Pattern mode plays a bass line from a held chord — rock, punk, post-punk, metal, Motown, funk, slap, disco, reggae, dub, blues, walking jazz, bossa, house, hip-hop. Key and tempo from the host.",
+  "repo_url": "https://github.com/legsmechanical/schwung-plank",
+  "modules": {
+    "plank": {
+      "version": "0.3.0",
+      "download_url": "https://github.com/legsmechanical/schwung-plank/releases/download/v0.3.0/plank-module.tar.gz",
+      "name": "Plank",
+      "description": "Physically modeled electric bass monosynth, ported from OneTrick CHONK (Punk Labs LLC). Waveguide string with movable pickup, finger/pick/slap styles, mute, legato, glide, slide and alternate picking. Ring release control, 5-band EQ and saturation. 9 factory presets.",
+      "repo_url": "https://github.com/legsmechanical/schwung-plank"
+    },
+    "plank-player": {
+      "version": "0.3.0",
+      "download_url": "https://github.com/legsmechanical/schwung-plank/releases/download/v0.3.0/plank-player-module.tar.gz",
+      "name": "Plank PLAYER",
+      "description": "A bass player for Plank. Shape mode plays what you play the way a genre's bassist would (finger, pick or slap, muting, ghosts, hammer-ons and slides); Pattern mode plays a bass line from a held chord — rock, punk, post-punk, metal, Motown, funk, slap, disco, reggae, dub, blues, walking jazz, bossa, house, hip-hop. Key and tempo from the host.",
+      "repo_url": "https://github.com/legsmechanical/schwung-plank"
+    },
+    "plank-amp": {
+      "version": "0.3.0",
+      "download_url": "https://github.com/legsmechanical/schwung-plank/releases/download/v0.3.0/plank-amp-module.tar.gz",
+      "name": "Plank AMP",
+      "description": "A light bass amp: an Ampeg SVT preamp (GxSVT), a SansAmp Bass Driver DI (Bass21), Glass (a Microtubes-style CMOS drive), plus Clean, Vintage and Sub; bass cabinets (8x10, 4x10, 1x15) modeled from bass speakers' data; a compressor in front and Blend, which keeps the lows clean under a driven voice.",
+      "repo_url": "https://github.com/legsmechanical/schwung-plank"
+    }
+  }
+}
