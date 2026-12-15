@@ -40,6 +40,9 @@ Manager installs the other two with it.
 - **Ring**: how far letting go damps the string. 0 stops it dead; 100 lets it ring out.
 - **Noise**: the hands' own sounds (finger and pick noise, fret clank, slide rub). 0 is clean.
 
+**Presets.** Plank's root page browses Punk Labs' 9 basses for playing it on its own (J-Bass,
+Disco, Gargantuan…). For the whole chain, use PLAYER's presets instead.
+
 **With Plank PLAYER** in front, the player sets the bass's feel for its style. Plank's knobs show
 what is playing; turn one and it is yours again. PLAYER's Mode Off hands every one back.
 
