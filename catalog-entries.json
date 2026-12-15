@@ -6,6 +6,10 @@
     "author": "legsmechanical",
     "component_type": "midi_fx",
     "subcategory": "arpeggiator",
+    "tags": [
+      "bass",
+      "generative"
+    ],
     "github_repo": "legsmechanical/schwung-plank",
     "default_branch": "main",
     "asset_name": "plank-player-module.tar.gz",
@@ -22,6 +26,10 @@
     "author": "legsmechanical",
     "component_type": "sound_generator",
     "subcategory": "physical-modeling",
+    "tags": [
+      "bass",
+      "mono"
+    ],
     "github_repo": "legsmechanical/schwung-plank",
     "default_branch": "main",
     "asset_name": "plank-module.tar.gz",
@@ -34,6 +42,10 @@
     "author": "legsmechanical",
     "component_type": "audio_fx",
     "subcategory": "distortion-saturation",
+    "tags": [
+      "bass",
+      "vintage-emulation"
+    ],
     "github_repo": "legsmechanical/schwung-plank",
     "default_branch": "main",
     "asset_name": "plank-amp-module.tar.gz",
