@@ -75,6 +75,7 @@ your notes ─► Plank PLAYER ──notes + how to play them──► Plank ─
 | | **Key**, **Scale** | Host follows the set's (Move's, or dAVEBOx's); or pick one. They fill in the 3rds and 7ths a chord does not give |
 | | **Swing On** | Swing 16ths or 8ths |
 | | **Change At** | When a style or pattern change made while playing lands: Now to 1 bar |
+| | **Speed** | Plays the pattern at /4, /2, x1 (the default), x2 or x4 its written speed: each detent doubles or halves it, so x2 turns a part in 8ths into 16ths. Swing and Change At stay on the song's beat |
 | Hands | **Technique** | Finger, Pick or Slap |
 | | **Picking** | Alternate, Down Only, or follow the beat in 8ths or 16ths |
 | | **Register** | Where the root sits: As Played, Low (the E string), Deep (a 5-string's low B), Mid (up the neck) |

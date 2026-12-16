@@ -321,6 +321,9 @@ static const param_def_t PARAMS[] = {
     /* When a Style or Pattern change made while playing takes effect: the
      * same choices as dAVEBOx's Launch. Default 1-bar. */
     {"change_q",   "Change At",   K_ENUM,  0,   5,   5, NULL},
+    /* Speed: the pattern's steps at /4 .. x4 their length, so a part written
+     * in 8ths can run in 16ths. Each detent doubles or halves. */
+    {"speed",      "Speed",       K_ENUM,  0,   4,   2, NULL},
     {"scale",      "Scale",       K_ENUM,  0,  N_SCALES,     0, NULL},   /* 0 Host, then kScaleOpts */
     /* the hands */
     {"tech",       "Technique",   K_ENUM,  0,   2,   0, NULL},
@@ -345,6 +348,7 @@ static const char *kSwingOpts[]    = {"16ths", "8ths"};
 static const char *kTempoOpts[]    = {"Host", "Manual"};
 static const char *kChangeQOpts[]  = {"Now", "1/16", "1/8", "1/4", "1/2", "1-bar"};
 static const int   kChangeQSteps[] = {1, 1, 2, 4, 8, 16};   /* in 16ths; the PLAYER plays 16ths, so Now = 1/16 */
+static const char *kSpeedOpts[]    = {"/4", "/2", "x1", "x2", "x4"};
 static const char *kKeyOpts[]      = {"Host", "Off", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *kTechOpts[]     = {"Finger", "Pick", "Slap"};
 static const char *kStrokeOpts[]   = {"Alternate", "Down Only", "Beat 8ths", "Beat 16ths"};
@@ -356,7 +360,7 @@ static int enum_opts(const char *key, const char *const **opts) {
     static const struct { const char *key; const char *const *opts; int n; } t[] = {
         {"mode", kModeOpts, 3}, {"style", kStyleOpts, N_STYLES}, {"pattern", kCodes, N_CODES},
         {"latch", kOffOn, 2}, {"style_snd", kOffOn, 2}, {"swing_on", kSwingOpts, 2},
-        {"tempo_src", kTempoOpts, 2}, {"key", kKeyOpts, 14}, {"change_q", kChangeQOpts, 6}, {"scale", kScaleMenu, N_SCALES + 1},
+        {"tempo_src", kTempoOpts, 2}, {"key", kKeyOpts, 14}, {"change_q", kChangeQOpts, 6}, {"speed", kSpeedOpts, 5}, {"scale", kScaleMenu, N_SCALES + 1},
         {"tech", kTechOpts, 3}, {"stroke", kStrokeOpts, 4}, {"register", kRegisterOpts, 4},
         {"legato", kOffOn, 2}, {"slides", kOffOn, 2}, {"mute_rule", kMuteRuleOpts, 3}, {"ghost", kOffOn, 2},
     };
@@ -433,6 +437,7 @@ typedef struct {
     int      held[MAX_NOTES], nheld;          /* keys down now, ascending           */
     int      chord[MAX_NOTES], nchord;        /* what is being played (latched)     */
     int      playing;
+    int      speed_was;                       /* Speed at the last pattern tick       */
     int64_t  next_step;                       /* absolute 16th index of the next hit */
     double   free_beat, last_beat;
     double   off_at;                          /* beat a note's length runs out, or -1 */
@@ -790,6 +795,7 @@ static int vel_of(player_t *p, int base) {
     return v < 1 ? 1 : (v > 127 ? 127 : v);
 }
 
+static double steps_per_beat(const player_t *p);
 /* The pitch a token plays, or -1 (it has none of its own). */
 static int token_note(const player_t *p, char t) {
     int r = line_root(p);
@@ -881,15 +887,30 @@ static void play_step(player_t *p, out_t *o, const parsed_t *pp, int64_t step, d
     if (dead) len = len < 0.5 ? len : 0.5;
     /* ... but a note the next one hammers or slides from has to still be there. */
     if (gap < pp->len && (pp->mod[(i + gap) % pp->len] & (M_HAMMER | M_SLIDE))) len = 1.0;
-    p->off_at = len >= 0.999 ? -1 : beat + gap * 0.25 * len;
+    p->off_at = len >= 0.999 ? -1 : beat + gap / steps_per_beat(p) * len;
 }
 
 /* Where step k falls, in beats. Swing pushes the off-beats late. */
-static double step_time(const player_t *p, int64_t k) {
+static double sixteenth_time(const player_t *p, int64_t k) {
     double t = (double)k * 0.25, sw = (double)val(p, "swing") / 100.0;
     if (val(p, "swing_on") == 1) { if (k % 4 == 2) t += sw * 0.25; }
     else if (k & 1) t += sw * 0.125;
     return t;
+}
+
+/* Speed as a power of two: -2 (/4) .. 2 (x4). A step is a 16th / 2^e. */
+static int speed_e(const player_t *p) { return val(p, "speed") - 2; }
+static double steps_per_beat(const player_t *p) { return ldexp(4.0, speed_e(p)); }
+
+/* Where pattern step k falls, in beats, at Speed. Swing stays on the song's
+ * 16ths and 8ths whatever the Speed: a step that lands on a 16th takes that
+ * 16th's place, and a step between two (x2, x4) sits evenly between them. */
+static double step_time(const player_t *p, int64_t k) {
+    const int e = speed_e(p);
+    if (e <= 0) return sixteenth_time(p, k << -e);
+    const int64_t n = k >> e, f = k & ((1 << e) - 1);
+    const double a = sixteenth_time(p, n);
+    return f ? a + (sixteenth_time(p, n + 1) - a) * (double)f / (double)(1 << e) : a;
 }
 
 static void pattern_tick(player_t *p, out_t *o, int frames, double sr) {
@@ -905,13 +926,18 @@ static void pattern_tick(player_t *p, out_t *o, int frames, double sr) {
     if (!p->playing) {
         p->playing = 1;
         p->play_g = play_g(val(p, "style"), val(p, "pattern"));
-        if (transport) p->next_step = (int64_t)ceil(bp * 4.0 - 1e-9);
+        p->speed_was = val(p, "speed");
+        if (transport) p->next_step = (int64_t)ceil(bp * steps_per_beat(p) - 1e-9);
         else { p->free_beat = 0.0; p->next_step = 0; }
         p->off_at = -1;
     }
     double now = transport ? bp : p->free_beat;
+    if (val(p, "speed") != p->speed_was) {            /* a new Speed: the next step on its grid */
+        p->speed_was = val(p, "speed");
+        p->next_step = (int64_t)ceil(now * steps_per_beat(p) - 1e-9);
+    }
     if (transport && (now < p->last_beat - 0.01 || now > step_time(p, p->next_step) + 1.0)) {
-        p->next_step = (int64_t)ceil(now * 4.0 - 1e-9);
+        p->next_step = (int64_t)ceil(now * steps_per_beat(p) - 1e-9);
         p->off_at = -1;
     }
     p->last_beat = now;
@@ -926,7 +952,9 @@ static void pattern_tick(player_t *p, out_t *o, int frames, double sr) {
      * blocks, and dAVEBOx renders its sequencer after every chain in the block:
      * a point on the line arrives just after this tick crossed it, and without
      * this it plays a whole unit late. */
-    const int q = kChangeQSteps[val(p, "change_q")];
+    /* in steps: Change At counts the song's 16ths, whatever the Speed */
+    const int q16 = kChangeQSteps[val(p, "change_q")], se = speed_e(p);
+    const int q = se >= 0 ? q16 << se : ((q16 >> -se) > 0 ? q16 >> -se : 1);
     if (q > 1 && (p->next_step % q) == 1) p->play_g = play_g(val(p, "style"), val(p, "pattern"));
 
     int guard = 0;
@@ -943,7 +971,8 @@ static void pattern_tick(player_t *p, out_t *o, int frames, double sr) {
         int i = (int)(p->next_step % pp->len);
         /* A busier player walks into the next bar: a fill on the last 16th
          * before a new bar, where the line was resting or ringing. */
-        if (pp->tok[i] == '.' && (p->next_step & 15) == 15 && val(p, "intensity") > 50
+        const int64_t bar = (int64_t)(steps_per_beat(p) * 4.0 + 0.5);   /* steps in a bar */
+        if (pp->tok[i] == '.' && (p->next_step + 1) % bar == 0 && val(p, "intensity") > 50
             && rnd01(p) < (val(p, "intensity") - 50) / 80.0f) {
             parsed_t fill = *pp; fill.tok[i] = 'a'; fill.mod[i] = 0;
             play_step(p, o, &fill, p->next_step, step_time(p, p->next_step));
@@ -1119,7 +1148,7 @@ static int build_params_json(const player_t *p, char *buf, int len) {
 /* Pages. Each parameter is on exactly one page. */
 static const struct { const char *id, *name; const char *keys[9]; } kPages[] = {
     {"root",  "Plank PLAYER", {"mode", "style", "pattern", "groove", "intensity", "swing", "style_snd", "latch", NULL}},
-    {"song",  "Song",         {"tempo_src", "bpm", "key", "scale", "swing_on", "change_q", NULL}},
+    {"song",  "Song",         {"tempo_src", "bpm", "key", "scale", "swing_on", "change_q", "speed", NULL}},
     {"hands", "Hands",        {"tech", "stroke", "register", "length", "legato", "slides", "humanize", NULL}},
     {"touch", "Touch",        {"mute", "mute_rule", "accent", "ghost", "ghost_vel", "pop_split", NULL}},
 };
