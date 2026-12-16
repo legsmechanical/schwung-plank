@@ -2,7 +2,7 @@
   "id": "plank-amp",
   "name": "Plank AMP",
   "abbrev": "PAMP",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A light bass amp: an Ampeg SVT preamp (GxSVT), a SansAmp Bass Driver DI (Bass21), Glass (a Microtubes-style CMOS drive), plus Clean, Vintage and Sub; bass cabinets (8x10, 4x10, 1x15) modeled from bass speakers' data; a compressor in front and Blend, which keeps the lows clean under a driven voice.",
   "author": "legsmechanical",
   "license": "GPL-3.0-or-later",
