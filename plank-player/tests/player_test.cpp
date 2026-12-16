@@ -304,6 +304,8 @@ int main() {
         std::string st; { char b[8192]; api->set_param(inst, "speed", "x4"); api->get_param(inst, "state", b, sizeof b); st = b; }
         fresh(); api->set_param(inst, "state", st.c_str()); api->get_param(inst, "speed", gv, sizeof gv);
         check(!strcmp(gv, "x4") || atoi(gv) == 4, "Speed is saved with the set");
+        api->set_param(inst, "preset", "0"); api->get_param(inst, "speed", gv, sizeof gv);
+        check(!strcmp(gv, "x1") || atoi(gv) == 2, "a preset puts Speed back to x1");
     }
 
     fresh(); api->set_param(inst, "pattern", "Root Rock: 1A Root 8ths"); chord_on(E); run(1.0);
